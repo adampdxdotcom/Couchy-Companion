@@ -150,7 +150,7 @@ export function PromptLibraryDrawer({
                 onSelectBucket(STARTER_PROMPT_BUCKETS[0].id);
                 setImportFeedback({
                   type: 'ok',
-                  text: 'Restored default 40-prompt starter library.',
+                  text: 'Restored default 100-prompt starter library.',
                 });
               }}
               title="Reset to starter prompts"

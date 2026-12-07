@@ -338,7 +338,7 @@ export default function App() {
                         2. Balanced Buckets
                       </div>
                       <p className="text-[11px] text-[#7D8494] leading-relaxed">
-                        40 starter prompts across expressions, poses, candid
+                        100 starter prompts across expressions, poses, candid
                         motion, and lighting setups.
                       </p>
                     </div>

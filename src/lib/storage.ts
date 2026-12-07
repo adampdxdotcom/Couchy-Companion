@@ -18,6 +18,7 @@ export interface PersistedConfigState {
   samplingMode: SamplingMode;
   totalTargetCount: number;
   exportSettings: ExportSettings;
+  starterPromptsVersion?: number;
 }
 
 export interface PersistedMediaState {

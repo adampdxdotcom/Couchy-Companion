@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
-import { STARTER_PROMPT_BUCKETS } from '../data/starterPrompts';
+import {
+  STARTER_PROMPT_BUCKETS,
+  STARTER_PROMPTS_VERSION,
+} from '../data/starterPrompts';
 import {
   loadConfigState,
   loadMediaState,
@@ -32,6 +35,32 @@ export const DEFAULT_EXPORT_SETTINGS: ExportSettings = {
 };
 
 /**
+ * Appends unseen starter prompts to matching saved buckets during library upgrades
+ * while preserving user edits, enabled/pinned states, counts, and custom prompts.
+ */
+function mergeNewStarterPrompts(savedBuckets: PromptBucket[]): PromptBucket[] {
+  const starterById = new Map(
+    STARTER_PROMPT_BUCKETS.map((bucket) => [bucket.id, bucket])
+  );
+
+  return savedBuckets.map((bucket) => {
+    const starter = starterById.get(bucket.id);
+    if (!starter) return bucket;
+
+    const existingIds = new Set(bucket.prompts.map((p) => p.id));
+    const missingPrompts = starter.prompts.filter(
+      (p) => !existingIds.has(p.id)
+    );
+    if (missingPrompts.length === 0) return bucket;
+
+    return {
+      ...bucket,
+      prompts: [...bucket.prompts, ...missingPrompts],
+    };
+  });
+}
+
+/**
  * Owns browser-session state hydration and automatic persistence
  * (localStorage for config/prompts, IndexedDB for references and gallery frames).
  */
@@ -55,7 +84,12 @@ export function useStudioPersistence() {
         setSettings({ ...DEFAULT_SETTINGS, ...savedConfig.settings });
       }
       if (Array.isArray(savedConfig.buckets) && savedConfig.buckets.length > 0) {
-        setBuckets(savedConfig.buckets);
+        const savedVersion = savedConfig.starterPromptsVersion ?? 1;
+        setBuckets(
+          savedVersion < STARTER_PROMPTS_VERSION
+            ? mergeNewStarterPrompts(savedConfig.buckets)
+            : savedConfig.buckets
+        );
       }
       if (savedConfig.samplingMode) setSamplingMode(savedConfig.samplingMode);
       if (typeof savedConfig.totalTargetCount === 'number') {
@@ -100,6 +134,7 @@ export function useStudioPersistence() {
       samplingMode,
       totalTargetCount,
       exportSettings,
+      starterPromptsVersion: STARTER_PROMPTS_VERSION,
     });
   }, [hydrated, settings, buckets, samplingMode, totalTargetCount, exportSettings]);
 
