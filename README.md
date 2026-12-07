@@ -1,11 +1,70 @@
-<div align="center">
+# Couchy Companion
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+A darkroom-inspired, single-page studio for generating consistent character training datasets with Google's Gemini **Nano Banana** image generation models.
 
-  <h1>Built with AI Studio</h2>
+Upload a Face reference (and optional Body reference), pick or customize prompts across modular buckets, preview upfront API costs, stream individual frames into a live curation gallery, and export approved images with LoRA-ready `.txt` captions as a sequentially named `.zip` archive.
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+## Highlights
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+- **Anchored Identity**: Every generated frame runs as an isolated API request paired directly with your original uploaded Face (and optional Body) reference—never chained—to prevent identity drift.
+- **Editable Model & Cost Config**: Supports Nano Banana Fast (`gemini-3.1-flash-lite-image`), Nano Banana 2.1 (`gemini-nano-banana-2.1`), and Nano Banana Pro (`gemini-3-pro-image`) with configurable per-image USD rates in `src/config/models.ts`.
+- **Modular Prompt Buckets**: Ships with 40 starter prompts across 4 buckets (`Headshots & Expressions`, `Body & Poses`, `Candid Movement`, `Lighting`), with per-bucket counts, total auto-distribution, manual picking, inline editing, and JSON import/export.
+- **Live Curation & Graceful Recovery**: Polite 3-worker concurrency with progress tracking, Cancel Remaining, per-card Retry or Swap Prompt on failure, fullscreen Lightbox inspection, editable `.txt` captions, and `.zip` export (`001.png`, `001.txt`, ..., plus optional `manifest.json`).
 
-</div>
+---
+
+## Quick Start with Docker Compose (Recommended)
+
+Runs on host port **`9989`** as non-root **`1000:1000`**, storing uploaded reference images on the host.
+
+1. **Create your `.env` file** from the template:
+   ```bash
+   cp .env.example .env
+   ```
+   Edit `.env` and set your billing-enabled `GEMINI_API_KEY` and host uploads path:
+   ```env
+   GEMINI_API_KEY="your-gemini-api-key"
+   HOST_UPLOADS_PATH="/path/to/images/uploads"
+   ```
+
+2. **Ensure the host uploads directory exists and is owned by `1000:1000`**:
+   ```bash
+   mkdir -p /path/to/images/uploads
+   chown -R 1000:1000 /path/to/images/uploads
+   ```
+
+3. **Build and launch**:
+   ```bash
+   docker compose up -d --build
+   ```
+
+4. Open **http://localhost:9989** in your browser.
+
+---
+
+## Local Development
+
+Requires **Node.js 22+**.
+
+```bash
+cp .env.example .env
+# Add your GEMINI_API_KEY to .env
+
+npm install
+npm run dev
+```
+
+The development server runs on **http://localhost:3000** and stores uploaded reference images in `./uploads` (override via `UPLOAD_DIR`).
+
+### Scripts
+
+- `npm run dev` — Run Express + Vite dev server on port 3000
+- `npm run build` — Build frontend assets to `dist/`
+- `npm run build:server` — Bundle production Express server to `dist/server.mjs`
+- `npm run lint` — Type-check the full codebase (`tsc --noEmit`)
+
+---
+
+## Customizing Models & Pricing
+
+Model IDs, supported output sizes (`1K`, `2K`, `4K`), and per-image estimated USD rates are centralized in `src/config/models.ts` for easy updates.

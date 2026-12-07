@@ -1,0 +1,84 @@
+export type NanoBananaModelId =
+  | 'gemini-3.1-flash-lite-image'
+  | 'gemini-nano-banana-2.1'
+  | 'gemini-3-pro-image';
+
+export type OutputSize = '1K' | '2K' | '4K';
+
+export type AspectRatio = '1:1' | '3:4' | '4:3' | '9:16' | '16:9';
+
+export type SubjectMode = 'match' | 'female' | 'male' | 'custom';
+
+export type StyleMode = 'match' | 'photorealistic' | 'cartoon';
+
+export type SamplingMode = 'per-bucket' | 'total' | 'manual';
+
+export interface ReferenceImage {
+  uploadId?: string;
+  dataUrl: string;
+  base64?: string;
+  mimeType: string;
+  fileName: string;
+  width: number;
+  height: number;
+}
+
+export interface GenerationSettings {
+  modelId: NanoBananaModelId;
+  imageSize: OutputSize;
+  aspectRatio: AspectRatio;
+  subjectMode: SubjectMode;
+  customSubject: string;
+  styleMode: StyleMode;
+  forceNeutralBackground: boolean;
+}
+
+export interface PromptItem {
+  id: string;
+  title: string;
+  text: string;
+  enabled: boolean;
+  pinned?: boolean;
+}
+
+export interface PromptBucket {
+  id: string;
+  name: string;
+  description: string;
+  count: number;
+  prompts: PromptItem[];
+}
+
+export type GalleryItemStatus = 'queued' | 'generating' | 'done' | 'error';
+
+export interface GalleryItem {
+  id: string;
+  slotNumber: number;
+  bucketId: string;
+  bucketName: string;
+  promptId: string;
+  promptTitle: string;
+  promptText: string;
+  captionText: string;
+  status: GalleryItemStatus;
+  imageDataUrl?: string;
+  errorMessage?: string;
+  included: boolean;
+  modelId: NanoBananaModelId;
+  imageSize: OutputSize;
+  aspectRatio: AspectRatio;
+  estimatedCost: number;
+  createdAt: number;
+}
+
+export interface ExportSettings {
+  includeCaptions: boolean;
+  triggerWord: string;
+  includeManifest: boolean;
+}
+
+export interface SampledPromptTask {
+  bucketId: string;
+  bucketName: string;
+  prompt: PromptItem;
+}

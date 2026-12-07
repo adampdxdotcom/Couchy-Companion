@@ -1,0 +1,19 @@
+services:
+  couchy-companion:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: couchy-companion
+    restart: unless-stopped
+    user: "1000:1000"
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "9989:3000"
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      UPLOAD_DIR: /data/uploads
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+    volumes:
+      - ${HOST_UPLOADS_PATH:-/path/to/images/uploads}:/data/uploads

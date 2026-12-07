@@ -1,0 +1,6 @@
+{
+  "name": "Couchy Companion",
+  "description": "A darkroom studio for generating consistent character training datasets with Gemini Nano Banana models, live preview curation, and LoRA-ready ZIP export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

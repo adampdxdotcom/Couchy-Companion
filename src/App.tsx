@@ -1,0 +1,340 @@
+import { useMemo, useState } from 'react';
+import { Camera, Layers, PackageCheck } from 'lucide-react';
+import { BucketControls } from './components/BucketControls';
+import { CostEstimateBox } from './components/CostEstimateBox';
+import { GalleryCard } from './components/GalleryCard';
+import { GalleryToolbar } from './components/GalleryToolbar';
+import { LightboxModal } from './components/LightboxModal';
+import { ModelSettingsPanel } from './components/ModelSettingsPanel';
+import { PromptLibraryDrawer } from './components/PromptLibraryDrawer';
+import { ReferenceUploader } from './components/ReferenceUploader';
+import { TopBar } from './components/TopBar';
+import { useDatasetStudio } from './hooks/useDatasetStudio';
+import { exportDatasetZip } from './lib/zipExporter';
+
+export default function App() {
+  const studio = useDatasetStudio();
+
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [activeLibraryBucketId, setActiveLibraryBucketId] = useState(
+    'headshots-expressions'
+  );
+  const [activeBucketFilter, setActiveBucketFilter] = useState('all');
+  const [lightboxItemId, setLightboxItemId] = useState<string | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const [toast, setToast] = useState<{ type: 'ok' | 'err'; text: string } | null>(
+    null
+  );
+
+  const showToast = (type: 'ok' | 'err', text: string) => {
+    setToast({ type, text });
+    window.setTimeout(() => {
+      setToast((prev) => (prev?.text === text ? null : prev));
+    }, 4000);
+  };
+
+  const approvedCount = useMemo(
+    () =>
+      studio.gallery.filter((item) => item.status === 'done' && item.included)
+        .length,
+    [studio.gallery]
+  );
+
+  const filteredGallery = useMemo(() => {
+    if (activeBucketFilter === 'all') return studio.gallery;
+    return studio.gallery.filter((item) => item.bucketId === activeBucketFilter);
+  }, [studio.gallery, activeBucketFilter]);
+
+  const lightboxIndex = useMemo(
+    () => filteredGallery.findIndex((item) => item.id === lightboxItemId),
+    [filteredGallery, lightboxItemId]
+  );
+
+  const activeLightboxItem =
+    lightboxIndex >= 0 ? filteredGallery[lightboxIndex] : null;
+
+  const handleBucketCountChange = (bucketId: string, nextCount: number) => {
+    studio.setBuckets((prev) =>
+      prev.map((bucket) =>
+        bucket.id === bucketId ? { ...bucket, count: nextCount } : bucket
+      )
+    );
+  };
+
+  const handleOpenBucketEditor = (bucketId: string) => {
+    setActiveLibraryBucketId(bucketId);
+    setLibraryOpen(true);
+  };
+
+  const handleExportZip = async () => {
+    try {
+      setIsExporting(true);
+      const count = await exportDatasetZip(
+        studio.gallery,
+        studio.exportSettings,
+        studio.settings
+      );
+      showToast(
+        'ok',
+        `Downloaded ZIP with ${count} approved ${count === 1 ? 'image' : 'images'}.`
+      );
+    } catch (err) {
+      showToast(
+        'err',
+        err instanceof Error ? err.message : 'Failed to create ZIP archive.'
+      );
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleConfirmReset = async () => {
+    await studio.resetSession();
+    setActiveBucketFilter('all');
+    setLightboxItemId(null);
+    setConfirmResetOpen(false);
+    showToast('ok', 'Started a fresh session.');
+  };
+
+  return (
+    <div className="min-h-screen lg:h-screen bg-[#0D0E11] text-[#EDEEF2] flex flex-col lg:overflow-hidden">
+      <TopBar
+        approvedCount={approvedCount}
+        isExporting={isExporting}
+        onOpenLibrary={() => setLibraryOpen(true)}
+        onResetSession={() => {
+          if (studio.gallery.length > 0 || studio.faceRef) {
+            setConfirmResetOpen(true);
+          } else {
+            void studio.resetSession();
+          }
+        }}
+        onExportZip={() => void handleExportZip()}
+      />
+
+      {/* Main Split Darkroom Workspace */}
+      <div className="flex-1 flex flex-col lg:flex-row min-h-0">
+        {/* Left Setup Rail */}
+        <aside className="w-full lg:w-[380px] xl:w-[400px] bg-[#15171C] border-b lg:border-b-0 lg:border-r border-[#262932] flex flex-col shrink-0 lg:min-h-0">
+          <div className="flex-1 overflow-y-auto p-5 space-y-5">
+            <ReferenceUploader
+              faceRef={studio.faceRef}
+              bodyRef={studio.bodyRef}
+              onFaceChange={studio.setFaceRef}
+              onBodyChange={studio.setBodyRef}
+            />
+
+            <ModelSettingsPanel
+              settings={studio.settings}
+              onChange={studio.updateSettings}
+            />
+
+            <BucketControls
+              buckets={studio.buckets}
+              samplingMode={studio.samplingMode}
+              totalTargetCount={studio.totalTargetCount}
+              plannedCount={studio.plannedCount}
+              onSamplingModeChange={studio.setSamplingMode}
+              onTotalTargetChange={studio.setTotalTargetCount}
+              onBucketCountChange={handleBucketCountChange}
+              onOpenBucketEditor={handleOpenBucketEditor}
+            />
+          </div>
+
+          <CostEstimateBox
+            settings={studio.settings}
+            plannedCount={studio.plannedCount}
+            unitCost={studio.unitCost}
+            estimatedTotalCost={studio.estimatedTotalCost}
+            hasFaceRef={Boolean(studio.faceRef)}
+            isGenerating={studio.isGeneratingBatch}
+            hasExistingGallery={studio.gallery.length > 0}
+            onGenerate={(append) => {
+              setActiveBucketFilter('all');
+              void studio.generateDataset(append);
+            }}
+            onCancel={studio.cancelRemaining}
+          />
+        </aside>
+
+        {/* Right Live Preview Gallery & Export Bar */}
+        <main className="flex-1 flex flex-col min-w-0 min-h-0 bg-[#0D0E11]">
+          <GalleryToolbar
+            gallery={studio.gallery}
+            buckets={studio.buckets}
+            activeBucketFilter={activeBucketFilter}
+            isGenerating={studio.isGeneratingBatch}
+            isExporting={isExporting}
+            exportSettings={studio.exportSettings}
+            onBucketFilterChange={setActiveBucketFilter}
+            onSelectAll={() => studio.setAllIncluded(true, activeBucketFilter)}
+            onDeselectAll={() =>
+              studio.setAllIncluded(false, activeBucketFilter)
+            }
+            onCancelRemaining={studio.cancelRemaining}
+            onClearGallery={studio.clearGalleryOnly}
+            onExportSettingsChange={(patch) =>
+              studio.setExportSettings((prev) => ({ ...prev, ...patch }))
+            }
+            onExportZip={() => void handleExportZip()}
+          />
+
+          <div className="flex-1 overflow-y-auto p-6">
+            {studio.gallery.length === 0 ? (
+              <div className="h-full min-h-[420px] flex items-center justify-center">
+                <div className="max-w-lg w-full text-center space-y-6">
+                  <div className="space-y-2">
+                    <h1 className="text-xl font-semibold tracking-tight text-[#F3F4F6] text-balance">
+                      Character Training Dataset Light-Table
+                    </h1>
+                    <p className="text-sm text-[#8B92A2] leading-relaxed">
+                      Upload a face reference on the left, tune your Nano Banana
+                      model and prompt buckets, and inspect frames live as they
+                      arrive.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left">
+                    <div className="p-4 rounded-lg bg-[#15171C] border border-[#262932] space-y-1.5">
+                      <Camera className="w-4 h-4 text-[#E5A93B]" />
+                      <div className="text-xs font-semibold text-[#E5E7EB]">
+                        1. Anchor Identity
+                      </div>
+                      <p className="text-[11px] text-[#7D8494] leading-relaxed">
+                        Every shot sends your original Face & optional Body
+                        reference directly to prevent drift.
+                      </p>
+                    </div>
+                    <div className="p-4 rounded-lg bg-[#15171C] border border-[#262932] space-y-1.5">
+                      <Layers className="w-4 h-4 text-[#E5A93B]" />
+                      <div className="text-xs font-semibold text-[#E5E7EB]">
+                        2. Balanced Buckets
+                      </div>
+                      <p className="text-[11px] text-[#7D8494] leading-relaxed">
+                        40 starter prompts across expressions, poses, candid
+                        motion, and lighting setups.
+                      </p>
+                    </div>
+                    <div className="p-4 rounded-lg bg-[#15171C] border border-[#262932] space-y-1.5">
+                      <PackageCheck className="w-4 h-4 text-[#E5A93B]" />
+                      <div className="text-xs font-semibold text-[#E5E7EB]">
+                        3. LoRA-Ready ZIP
+                      </div>
+                      <p className="text-[11px] text-[#7D8494] leading-relaxed">
+                        Approve keepers, edit captions or trigger words, and
+                        export numbered PNG + TXT pairs.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
+                {filteredGallery.map((item) => (
+                  <GalleryCard
+                    key={item.id}
+                    item={item}
+                    currentUnitCost={studio.unitCost}
+                    hasFaceRef={Boolean(studio.faceRef)}
+                    onToggleInclude={studio.toggleInclude}
+                    onOpenLightbox={setLightboxItemId}
+                    onRegenerate={(id) => void studio.regenerateCard(id)}
+                    onSwapPrompt={(id) => void studio.swapAndRetryCard(id)}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        </main>
+      </div>
+
+      {/* Prompt Library Slide-Over */}
+      <PromptLibraryDrawer
+        open={libraryOpen}
+        activeBucketId={activeLibraryBucketId}
+        buckets={studio.buckets}
+        samplingMode={studio.samplingMode}
+        onClose={() => setLibraryOpen(false)}
+        onSelectBucket={setActiveLibraryBucketId}
+        onUpdateBuckets={studio.setBuckets}
+      />
+
+      {/* Fullscreen Lightbox Modal */}
+      <LightboxModal
+        item={activeLightboxItem}
+        hasPrev={lightboxIndex > 0}
+        hasNext={
+          lightboxIndex >= 0 && lightboxIndex < filteredGallery.length - 1
+        }
+        triggerWord={studio.exportSettings.triggerWord}
+        currentUnitCost={studio.unitCost}
+        hasFaceRef={Boolean(studio.faceRef)}
+        onClose={() => setLightboxItemId(null)}
+        onPrev={() => {
+          if (lightboxIndex > 0) {
+            setLightboxItemId(filteredGallery[lightboxIndex - 1].id);
+          }
+        }}
+        onNext={() => {
+          if (lightboxIndex >= 0 && lightboxIndex < filteredGallery.length - 1) {
+            setLightboxItemId(filteredGallery[lightboxIndex + 1].id);
+          }
+        }}
+        onToggleInclude={studio.toggleInclude}
+        onCaptionChange={studio.updateCardCaption}
+        onRegenerateWithPrompt={(id, promptText) =>
+          void studio.regenerateCard(id, promptText)
+        }
+      />
+
+      {/* Custom In-App Session Reset Confirmation (avoids window.confirm) */}
+      {confirmResetOpen && (
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+          <div className="w-full max-w-sm bg-[#15171C] border border-[#2B2F3A] rounded-xl p-5 space-y-4">
+            <div className="space-y-1">
+              <h3 className="text-sm font-semibold text-[#F3F4F6]">
+                Start a new session?
+              </h3>
+              <p className="text-xs text-[#9CA3B2] leading-relaxed">
+                This clears your uploaded reference photos and current gallery
+                images. Your custom prompt library and model settings will stay
+                saved.
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmResetOpen(false)}
+                className="px-3 py-1.5 rounded-md text-xs font-medium bg-[#1C1F26] border border-[#2D313D] text-[#D5D9E2] hover:border-[#495062] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleConfirmReset()}
+                className="px-3 py-1.5 rounded-md text-xs font-semibold bg-[#DC2626] text-white hover:bg-[#EF4444] cursor-pointer"
+              >
+                Clear Session
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Minimal Status Toast */}
+      {toast && (
+        <div
+          role="status"
+          className={`fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-lg border text-xs font-medium shadow-lg ${
+            toast.type === 'ok'
+              ? 'bg-[#15241C] border-[#26543A] text-[#86EFAC]'
+              : 'bg-[#281619] border-[#6E272E] text-[#FCA5A5]'
+          }`}
+        >
+          {toast.text}
+        </div>
+      )}
+    </div>
+  );
+}
