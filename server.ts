@@ -67,8 +67,8 @@ async function startServer() {
   await ensureUploadDir().catch(() => undefined);
   await ensureSetsDir().catch(() => undefined);
 
-  // Larger limit supports saving full multi-image datasets to disk in one request.
-  app.use(express.json({ limit: '150mb' }));
+  // Larger limit supports saving full multi-image 2K/4K datasets to disk in one request.
+  app.use(express.json({ limit: '500mb' }));
 
   app.get('/api/health', async (_req, res) => {
     const [uploadDirWritable, setsDirWritable] = await Promise.all([
@@ -106,6 +106,7 @@ async function startServer() {
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Failed to store uploaded image.';
+      console.error('[uploads] POST /api/uploads failed:', message);
       const status =
         message.includes('EACCES') || message.includes('EPERM') ? 500 : 400;
       return res.status(status).json({ error: message });
@@ -134,6 +135,7 @@ async function startServer() {
       const sets = await listSavedSets();
       return res.json({ sets });
     } catch (err) {
+      console.error('[sets] GET /api/sets failed:', err);
       return res.status(500).json({
         error: err instanceof Error ? err.message : 'Failed to list saved sets.',
       });
@@ -144,13 +146,20 @@ async function startServer() {
     try {
       const payload = (req.body || {}) as SaveSetInput;
       const saved = await saveSetToDisk(payload);
+      console.log(
+        `[sets] Saved "${saved.slug}" (${saved.savedCount} images) to ${saved.absolutePath}`
+      );
       return res.status(201).json(saved);
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Failed to save set to disk.';
-      const status =
-        message.includes('EACCES') || message.includes('EPERM') ? 500 : 400;
-      return res.status(status).json({ error: message });
+      console.error('[sets] POST /api/sets failed:', err);
+      const isPerm = message.includes('EACCES') || message.includes('EPERM');
+      const status = isPerm ? 500 : 400;
+      const friendly = isPerm
+        ? `${message} — Ensure the sets directory is writable by UID 1000.`
+        : message;
+      return res.status(status).json({ error: friendly });
     }
   });
 
@@ -186,15 +195,22 @@ async function startServer() {
     try {
       const payload = (req.body || {}) as FizgigExportInput;
       const result = await exportApprovedToFizgig(payload);
+      console.log(
+        `[fizgig] Exported ${result.exportedCount} images (${result.startIndex}-${result.endIndex}) to "${result.slug}"`
+      );
       return res.status(201).json(result);
     } catch (err) {
       const message =
         err instanceof Error
           ? err.message
           : 'Failed to export images to Fizgig training directory.';
-      const status =
-        message.includes('EACCES') || message.includes('EPERM') ? 500 : 400;
-      return res.status(status).json({ error: message });
+      console.error('[fizgig] POST /api/export/fizgig failed:', err);
+      const isPerm = message.includes('EACCES') || message.includes('EPERM');
+      const status = isPerm ? 500 : 400;
+      const friendly = isPerm
+        ? `${message} — Ensure the Fizgig training directory is writable by UID 1000.`
+        : message;
+      return res.status(status).json({ error: friendly });
     }
   });
 
@@ -210,7 +226,7 @@ async function startServer() {
       if (!facePayload) {
         return res
           .status(400)
-          .json({ error: 'A Face Reference image is required.' });
+          .json({ error: 'A primary reference image is required.' });
       }
       if (!body.promptText?.trim()) {
         return res.status(400).json({ error: 'Prompt text is required.' });
@@ -229,9 +245,36 @@ async function startServer() {
       return res.json(result);
     } catch (err) {
       const formatted = formatGeminiError(err);
+      console.error('[generate] POST /api/generate-image failed:', formatted.message);
       return res.status(formatted.status).json({ error: formatted.message });
     }
   });
+
+  // Return clean JSON and log parser errors (e.g. 413 Payload Too Large) even in production.
+  app.use(
+    (
+      err: { status?: number; type?: string; message?: string },
+      req: express.Request,
+      res: express.Response,
+      next: express.NextFunction
+    ) => {
+      if (!err) return next();
+      const status = err.status || 500;
+      console.error(
+        `[server] ${req.method} ${req.originalUrl} failed (${status}):`,
+        err.type || err.message || err
+      );
+      if (err.type === 'entity.too.large' || status === 413) {
+        return res.status(413).json({
+          error:
+            'Dataset payload exceeded server size limit. Try saving smaller batches or lowering image resolution.',
+        });
+      }
+      return res.status(status).json({
+        error: err.message || 'Server request error.',
+      });
+    }
+  );
 
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
@@ -253,6 +296,9 @@ async function startServer() {
 
   app.listen(port, '0.0.0.0', () => {
     console.log(`Couchy Companion server running on http://localhost:${port}`);
+    console.log(
+      `[paths] uploads=${process.env.UPLOAD_DIR || './uploads'} sets=${process.env.SETS_DIR || './data/sets'} fizgig=${process.env.FIZGIG_EXPORT_DIR || process.env.FIZGIG_TRAIN_DIR || './data/fizgig_training'}`
+    );
   });
 }
 

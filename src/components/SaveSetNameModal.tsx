@@ -43,7 +43,7 @@ export function SaveSetNameModal({
         .trim()
         .toLowerCase()
         .replace(/[^a-z0-9_-]+/g, '-')
-        .replace(/^-+|-+$/g, '')
+        .replace(/^[-_]+|[-_]+$/g, '')
         .slice(0, 64);
 
   const handleSubmit = (e: React.FormEvent) => {

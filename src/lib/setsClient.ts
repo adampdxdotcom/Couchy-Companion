@@ -30,6 +30,21 @@ export async function openLocalSet(slug: string): Promise<LoadedSavedSet> {
   return data;
 }
 
+function compactRefForSave(ref: ReferenceImage | null) {
+  if (!ref) return null;
+  if (ref.uploadId || ref.setRef) {
+    return {
+      uploadId: ref.uploadId,
+      setRef: ref.setRef,
+      mimeType: ref.mimeType,
+      fileName: ref.fileName,
+      width: ref.width,
+      height: ref.height,
+    };
+  }
+  return ref;
+}
+
 export async function saveLocalSet(params: {
   setName: string;
   triggerWord: string;
@@ -51,8 +66,8 @@ export async function saveLocalSet(params: {
       triggerWord: params.triggerWord,
       settings: params.settings,
       exportSettings: params.exportSettings,
-      faceRef: params.faceRef,
-      bodyRef: params.bodyRef,
+      faceRef: compactRefForSave(params.faceRef),
+      bodyRef: compactRefForSave(params.bodyRef),
       gallery: completedGallery,
     }),
   });
@@ -66,7 +81,9 @@ export async function saveLocalSet(params: {
   };
 
   if (!res.ok || !data.slug) {
-    throw new Error(data.error || 'Failed to save set to disk.');
+    throw new Error(
+      data.error || `Failed to save set to disk (HTTP ${res.status}).`
+    );
   }
 
   return {

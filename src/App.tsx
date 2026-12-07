@@ -44,9 +44,12 @@ export default function App() {
 
   const showToast = (type: 'ok' | 'err', text: string) => {
     setToast({ type, text });
-    window.setTimeout(() => {
-      setToast((prev) => (prev?.text === text ? null : prev));
-    }, 4000);
+    window.setTimeout(
+      () => {
+        setToast((prev) => (prev?.text === text ? null : prev));
+      },
+      type === 'err' ? 8000 : 4000
+    );
   };
 
   const approvedCount = useMemo(
@@ -501,13 +504,21 @@ export default function App() {
       {toast && (
         <div
           role="status"
-          className={`fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-lg border text-xs font-medium shadow-lg ${
+          className={`fixed bottom-5 right-5 z-50 max-w-md px-4 py-2.5 rounded-lg border text-xs font-medium shadow-lg flex items-center gap-3 ${
             toast.type === 'ok'
               ? 'bg-[#15241C] border-[#26543A] text-[#86EFAC]'
               : 'bg-[#281619] border-[#6E272E] text-[#FCA5A5]'
           }`}
         >
-          {toast.text}
+          <span className="leading-snug">{toast.text}</span>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            aria-label="Dismiss message"
+            className="opacity-70 hover:opacity-100 shrink-0 cursor-pointer"
+          >
+            ×
+          </button>
         </div>
       )}
     </div>

@@ -126,7 +126,7 @@ export function sanitizeSetSlug(raw: string): string {
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9_-]+/g, '-')
-    .replace(/^-+|-+$/g, '')
+    .replace(/^[-_]+|[-_]+$/g, '')
     .slice(0, 64);
 }
 
@@ -137,38 +137,40 @@ function resolveConfinedPath(baseDir: string, ...segments: string[]): string | n
   return resolved;
 }
 
-function matchesMagicBytes(buf: Buffer, mimeType: string): boolean {
-  if (buf.length < 12) return false;
-  if (mimeType === 'image/png') {
-    return buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
+// Validate image magic bytes and return the true MIME type + extension.
+function detectImageFormat(
+  buf: Buffer
+): { mimeType: string; ext: 'png' | 'jpg' | 'webp' } | null {
+  if (buf.length < 12) return null;
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
+    return { mimeType: 'image/png', ext: 'png' };
   }
-  if (mimeType === 'image/jpeg') {
-    return buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    return { mimeType: 'image/jpeg', ext: 'jpg' };
   }
-  if (mimeType === 'image/webp') {
-    return (
-      buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
-      buf.subarray(8, 12).toString('ascii') === 'WEBP'
-    );
+  if (
+    buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buf.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return { mimeType: 'image/webp', ext: 'webp' };
   }
-  return false;
+  return null;
 }
 
 function decodeDataUrl(dataUrl: string): { buffer: Buffer; mimeType: string; ext: 'png' | 'jpg' | 'webp' } {
-  const match = dataUrl.match(/^data:(image\/(?:png|jpeg|webp));base64,(.+)$/);
+  const match = dataUrl.match(/^data:image\/(?:png|jpeg|jpg|webp);base64,([\s\S]+)$/i);
   if (!match) {
     throw new Error('Unsupported or malformed image data URL.');
   }
-  const mimeType = match[1];
-  const ext = MIME_TO_EXT[mimeType];
-  const buffer = Buffer.from(match[2], 'base64');
+  const buffer = Buffer.from(match[1], 'base64');
   if (buffer.length === 0 || buffer.length > MAX_SET_IMAGE_BYTES) {
     throw new Error('Image exceeds maximum allowed size (20 MB).');
   }
-  if (!matchesMagicBytes(buffer, mimeType)) {
-    throw new Error('Image binary header does not match declared MIME type.');
+  const detected = detectImageFormat(buffer);
+  if (!detected) {
+    throw new Error('Image bytes are not a valid PNG, JPEG, or WebP file.');
   }
-  return { buffer, mimeType, ext };
+  return { buffer, mimeType: detected.mimeType, ext: detected.ext };
 }
 
 // Parse an existing /api/sets/:slug/files/:bucket/:fileName URL into safe components.
@@ -280,6 +282,7 @@ export async function saveSetToDisk(input: SaveSetInput): Promise<{
   savedCount: number;
   savedAt: string;
   relativePath: string;
+  absolutePath: string;
 }> {
   const slug = sanitizeSetSlug(input.setName || input.triggerWord || '');
   if (!slug || !SAFE_SLUG_RE.test(slug)) {
@@ -428,6 +431,7 @@ export async function saveSetToDisk(input: SaveSetInput): Promise<{
     savedCount: savedGallery.length,
     savedAt,
     relativePath: `data/sets/${slug}`,
+    absolutePath: setDir,
   };
 }
 

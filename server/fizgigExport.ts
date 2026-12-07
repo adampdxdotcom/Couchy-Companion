@@ -41,36 +41,35 @@ export function sanitizeFizgigSlug(raw: string): string {
     .slice(0, 64);
 }
 
-function matchesMagicBytes(buf: Buffer, mimeType: string): boolean {
-  if (buf.length < 12) return false;
-  if (mimeType === 'image/png') {
-    return buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
+function detectImageFormat(buf: Buffer): 'png' | 'jpg' | 'webp' | null {
+  if (buf.length < 12) return null;
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
+    return 'png';
   }
-  if (mimeType === 'image/jpeg') {
-    return buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    return 'jpg';
   }
-  if (mimeType === 'image/webp') {
-    return (
-      buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
-      buf.subarray(8, 12).toString('ascii') === 'WEBP'
-    );
+  if (
+    buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buf.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return 'webp';
   }
-  return false;
+  return null;
 }
 
 function decodeDataUrl(dataUrl: string): { buffer: Buffer; ext: 'png' | 'jpg' | 'webp' } {
-  const match = dataUrl.match(/^data:(image\/(?:png|jpeg|webp));base64,(.+)$/);
+  const match = dataUrl.match(/^data:image\/(?:png|jpeg|jpg|webp);base64,([\s\S]+)$/i);
   if (!match) {
     throw new Error('Unsupported or malformed image data URL.');
   }
-  const mimeType = match[1];
-  const ext = MIME_TO_EXT[mimeType];
-  const buffer = Buffer.from(match[2], 'base64');
+  const buffer = Buffer.from(match[1], 'base64');
   if (buffer.length === 0 || buffer.length > MAX_EXPORT_IMAGE_BYTES) {
     throw new Error('Image exceeds maximum allowed size (20 MB).');
   }
-  if (!matchesMagicBytes(buffer, mimeType)) {
-    throw new Error('Image bytes do not match declared MIME type.');
+  const ext = detectImageFormat(buffer);
+  if (!ext) {
+    throw new Error('Image bytes are not a valid PNG, JPEG, or WebP file.');
   }
   return { buffer, ext };
 }
