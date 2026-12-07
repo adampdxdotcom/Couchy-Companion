@@ -1,3 +1,5 @@
+export type DatasetMode = 'character' | 'outfit' | 'object';
+
 export type NanoBananaModelId =
   | 'gemini-3.1-flash-lite-image'
   | 'gemini-nano-banana-2.1'
@@ -25,11 +27,13 @@ export interface ReferenceImage {
 }
 
 export interface GenerationSettings {
+  datasetMode: DatasetMode;
   modelId: NanoBananaModelId;
   imageSize: OutputSize;
   aspectRatio: AspectRatio;
   subjectMode: SubjectMode;
   customSubject: string;
+  outfitKeepSameModel: boolean;
   styleMode: StyleMode;
   forceNeutralBackground: boolean;
 }
@@ -87,6 +91,7 @@ export interface SampledPromptTask {
 export interface SavedSetSummary {
   slug: string;
   triggerWord: string;
+  datasetMode: DatasetMode;
   imageCount: number;
   savedAt: string;
   faceThumbUrl: string | null;

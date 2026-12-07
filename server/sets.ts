@@ -441,6 +441,7 @@ export async function listSavedSets() {
   const summaries: Array<{
     slug: string;
     triggerWord: string;
+    datasetMode: 'character' | 'outfit' | 'object';
     imageCount: number;
     savedAt: string;
     faceThumbUrl: string | null;
@@ -454,9 +455,13 @@ export async function listSavedSets() {
     try {
       const raw = await fs.readFile(manifestPath, 'utf8');
       const manifest = JSON.parse(raw) as SavedSetManifest;
+      const rawMode = manifest.settings?.datasetMode;
+      const datasetMode =
+        rawMode === 'outfit' || rawMode === 'object' ? rawMode : 'character';
       summaries.push({
         slug: entry.name,
         triggerWord: manifest.triggerWord || entry.name,
+        datasetMode,
         imageCount: Array.isArray(manifest.gallery) ? manifest.gallery.length : 0,
         savedAt: manifest.savedAt || '',
         faceThumbUrl: manifest.faceRef?.fileName

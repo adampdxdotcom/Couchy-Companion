@@ -348,7 +348,11 @@ export function useDatasetStudio() {
       setBodyRef(saved.bodyRef);
       if (saved.settings) {
         setSettings((prev) => {
-          const next = { ...prev, ...saved.settings };
+          const next = {
+            ...prev,
+            ...saved.settings,
+            datasetMode: saved.settings.datasetMode ?? 'character',
+          };
           next.imageSize = getEffectiveSize(next.modelId, next.imageSize);
           return next;
         });

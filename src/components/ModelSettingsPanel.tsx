@@ -161,38 +161,101 @@ export function ModelSettingsPanel({
 
       {/* Global Modifiers */}
       <div className="space-y-3 pt-2">
-        {/* Subject */}
-        <div className="space-y-1.5">
-          <span className="text-xs font-medium text-[#A1A7B5]">Subject</span>
-          <div className="grid grid-cols-4 gap-1 p-1 rounded-lg bg-[#0D0E11] border border-[#262932]">
-            {SUBJECT_OPTIONS.map((opt) => {
-              const active = settings.subjectMode === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => onChange({ subjectMode: opt.value })}
-                  className={`py-1.5 px-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                    active
-                      ? 'bg-[#252934] text-[#F3F4F6]'
-                      : 'text-[#8B92A2] hover:text-[#E5E7EB]'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-          {settings.subjectMode === 'custom' && (
+        {settings.datasetMode === 'object' ? (
+          <div className="space-y-1.5">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-xs font-medium text-[#A1A7B5]">
+                Object Descriptor
+              </span>
+              <span className="text-[11px] text-[#7D8494]">Optional</span>
+            </div>
             <input
               type="text"
               value={settings.customSubject}
               onChange={(e) => onChange({ customSubject: e.target.value })}
-              placeholder="e.g., elf ranger, silver-haired detective"
+              placeholder="e.g., vintage brass compass, leather satchel"
               className="w-full px-3 py-1.5 text-xs rounded-md bg-[#0D0E11] border border-[#2B2F3A] text-[#F3F4F6] placeholder-[#636A79] focus:outline-none focus:border-[#E5A93B]"
             />
-          )}
-        </div>
+          </div>
+        ) : (
+          <>
+            {/* Subject / Wearer */}
+            <div className="space-y-1.5">
+              <span className="text-xs font-medium text-[#A1A7B5]">
+                {settings.datasetMode === 'outfit' ? 'Wearer' : 'Subject'}
+              </span>
+              <div className="grid grid-cols-4 gap-1 p-1 rounded-lg bg-[#0D0E11] border border-[#262932]">
+                {SUBJECT_OPTIONS.map((opt) => {
+                  const active = settings.subjectMode === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => onChange({ subjectMode: opt.value })}
+                      className={`py-1.5 px-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                        active
+                          ? 'bg-[#252934] text-[#F3F4F6]'
+                          : 'text-[#8B92A2] hover:text-[#E5E7EB]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+              {settings.subjectMode === 'custom' && (
+                <input
+                  type="text"
+                  value={settings.customSubject}
+                  onChange={(e) => onChange({ customSubject: e.target.value })}
+                  placeholder={
+                    settings.datasetMode === 'outfit'
+                      ? 'e.g., athletic adult model, tall editorial model'
+                      : 'e.g., elf ranger, silver-haired detective'
+                  }
+                  className="w-full px-3 py-1.5 text-xs rounded-md bg-[#0D0E11] border border-[#2B2F3A] text-[#F3F4F6] placeholder-[#636A79] focus:outline-none focus:border-[#E5A93B]"
+                />
+              )}
+            </div>
+
+            {settings.datasetMode === 'outfit' && (
+              <div className="space-y-1.5">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-xs font-medium text-[#A1A7B5]">
+                    Wearer Identity
+                  </span>
+                  <span className="text-[11px] text-[#7D8494]">
+                    Anti-overfitting
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-[#0D0E11] border border-[#262932]">
+                  <button
+                    type="button"
+                    onClick={() => onChange({ outfitKeepSameModel: false })}
+                    className={`py-1.5 px-2 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                      !settings.outfitKeepSameModel
+                        ? 'bg-[#252934] text-[#F3F4F6]'
+                        : 'text-[#8B92A2] hover:text-[#E5E7EB]'
+                    }`}
+                  >
+                    Vary Models
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onChange({ outfitKeepSameModel: true })}
+                    className={`py-1.5 px-2 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                      settings.outfitKeepSameModel
+                        ? 'bg-[#252934] text-[#F3F4F6]'
+                        : 'text-[#8B92A2] hover:text-[#E5E7EB]'
+                    }`}
+                  >
+                    Keep Ref Model
+                  </button>
+                </div>
+              </div>
+            )}
+          </>
+        )}
 
         {/* Style */}
         <div className="space-y-1.5">

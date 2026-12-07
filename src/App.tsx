@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Camera, Layers, PackageCheck } from 'lucide-react';
 import { BucketControls } from './components/BucketControls';
 import { CostEstimateBox } from './components/CostEstimateBox';
+import { DatasetModeSwitcher } from './components/DatasetModeSwitcher';
 import { GalleryCard } from './components/GalleryCard';
 import { GalleryToolbar } from './components/GalleryToolbar';
 import { LightboxModal } from './components/LightboxModal';
@@ -11,12 +12,16 @@ import { PromptLibraryDrawer } from './components/PromptLibraryDrawer';
 import { ReferenceUploader } from './components/ReferenceUploader';
 import { SaveSetNameModal } from './components/SaveSetNameModal';
 import { TopBar } from './components/TopBar';
+import { DATASET_MODE_META } from './config/datasetModes';
+import { getStarterBuckets } from './data/starterPrompts';
 import { useDatasetStudio } from './hooks/useDatasetStudio';
 import { exportToFizgig, openLocalSet, saveLocalSet } from './lib/setsClient';
 import { exportDatasetZip } from './lib/zipExporter';
+import type { DatasetMode } from './types/dataset';
 
 export default function App() {
   const studio = useDatasetStudio();
+  const modeMeta = DATASET_MODE_META[studio.settings.datasetMode];
 
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [activeLibraryBucketId, setActiveLibraryBucketId] = useState(
@@ -70,6 +75,14 @@ export default function App() {
         bucket.id === bucketId ? { ...bucket, count: nextCount } : bucket
       )
     );
+  };
+
+  const handleModeChange = (nextMode: DatasetMode) => {
+    if (nextMode === studio.settings.datasetMode) return;
+    studio.updateSettings({ datasetMode: nextMode });
+    setActiveBucketFilter('all');
+    const firstBucket = getStarterBuckets(nextMode)[0];
+    if (firstBucket) setActiveLibraryBucketId(firstBucket.id);
   };
 
   const handleOpenBucketEditor = (bucketId: string) => {
@@ -198,6 +211,9 @@ export default function App() {
       setIsLoadingSet(true);
       const loaded = await openLocalSet(slug);
       studio.applySavedSet(loaded);
+      const loadedMode = loaded.settings?.datasetMode ?? 'character';
+      const firstBucket = getStarterBuckets(loadedMode)[0];
+      if (firstBucket) setActiveLibraryBucketId(firstBucket.id);
       setActiveBucketFilter('all');
       setLightboxItemId(null);
       setOpenModalOpen(false);
@@ -241,7 +257,14 @@ export default function App() {
         {/* Left Setup Rail */}
         <aside className="w-full lg:w-[380px] xl:w-[400px] bg-[#15171C] border-b lg:border-b-0 lg:border-r border-[#262932] flex flex-col shrink-0 lg:min-h-0">
           <div className="flex-1 overflow-y-auto p-5 space-y-5">
+            <DatasetModeSwitcher
+              mode={studio.settings.datasetMode}
+              disabled={studio.isGeneratingBatch}
+              onChange={handleModeChange}
+            />
+
             <ReferenceUploader
+              datasetMode={studio.settings.datasetMode}
               faceRef={studio.faceRef}
               bodyRef={studio.bodyRef}
               onFaceChange={studio.setFaceRef}
@@ -312,12 +335,10 @@ export default function App() {
                 <div className="max-w-lg w-full text-center space-y-6">
                   <div className="space-y-2">
                     <h1 className="text-xl font-semibold tracking-tight text-[#F3F4F6] text-balance">
-                      Character Training Dataset Light-Table
+                      {modeMeta.emptyHeading}
                     </h1>
                     <p className="text-sm text-[#8B92A2] leading-relaxed">
-                      Upload a face reference on the left, tune your Nano Banana
-                      model and prompt buckets, and inspect frames live as they
-                      arrive.
+                      {modeMeta.emptySubtitle}
                     </p>
                   </div>
 
@@ -325,11 +346,10 @@ export default function App() {
                     <div className="p-4 rounded-lg bg-[#15171C] border border-[#262932] space-y-1.5">
                       <Camera className="w-4 h-4 text-[#E5A93B]" />
                       <div className="text-xs font-semibold text-[#E5E7EB]">
-                        1. Anchor Identity
+                        1. Anchor Reference
                       </div>
                       <p className="text-[11px] text-[#7D8494] leading-relaxed">
-                        Every shot sends your original Face & optional Body
-                        reference directly to prevent drift.
+                        {modeMeta.anchorCardDesc}
                       </p>
                     </div>
                     <div className="p-4 rounded-lg bg-[#15171C] border border-[#262932] space-y-1.5">
@@ -338,8 +358,12 @@ export default function App() {
                         2. Balanced Buckets
                       </div>
                       <p className="text-[11px] text-[#7D8494] leading-relaxed">
-                        100 starter prompts across expressions, poses, candid
-                        motion, and lighting setups.
+                        {studio.buckets.reduce(
+                          (sum, b) => sum + b.prompts.length,
+                          0
+                        )}{' '}
+                        starter prompts across {studio.buckets.length} tailored{' '}
+                        {modeMeta.label.toLowerCase()} buckets.
                       </p>
                     </div>
                     <div className="p-4 rounded-lg bg-[#15171C] border border-[#262932] space-y-1.5">
@@ -378,6 +402,7 @@ export default function App() {
       {/* Prompt Library Slide-Over */}
       <PromptLibraryDrawer
         open={libraryOpen}
+        datasetMode={studio.settings.datasetMode}
         activeBucketId={activeLibraryBucketId}
         buckets={studio.buckets}
         samplingMode={studio.samplingMode}

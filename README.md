@@ -6,9 +6,10 @@ Upload a Face reference (and optional Body reference), pick or customize prompts
 
 ## Highlights
 
-- **Anchored Identity**: Every generated frame runs as an isolated API request paired directly with your original uploaded Face (and optional Body) reference—never chained—to prevent identity drift.
+- **Three Dataset Modes**: Switch cleanly between **Character**, **Outfit** (with optional Vary Models anti-overfitting mode), and **Object** datasets—each with tailored reference anchoring, prompt wrappers, and independent starter prompt buckets.
+- **Anchored References**: Every generated frame runs as an isolated API request paired directly with your original uploaded primary (and optional secondary) reference—never chained—to prevent drift.
 - **Editable Model & Cost Config**: Supports Nano Banana Fast (`gemini-3.1-flash-lite-image`), Nano Banana 2.1 (`gemini-nano-banana-2.1`), and Nano Banana Pro (`gemini-3-pro-image`) with configurable per-image USD rates in `src/config/models.ts`.
-- **Modular Prompt Buckets**: Ships with 100 starter prompts across 4 buckets (`Headshots & Expressions`, `Body & Poses`, `Candid Movement`, `Lighting`), with per-bucket counts, total auto-distribution, manual picking, inline editing, and JSON import/export.
+- **Modular Prompt Buckets**: Ships with 100 Character starter prompts, 20 Outfit starter prompts, and 20 Object starter prompts across 4 buckets per mode (default 5 per bucket), with per-bucket counts, total auto-distribution, manual picking, inline editing, and JSON import/export.
 - **Live Curation & Graceful Recovery**: Polite 3-worker concurrency with progress tracking, Cancel Remaining, per-card Retry or Swap Prompt on failure, fullscreen Lightbox inspection, editable `.txt` captions, and `.zip` export (`001.png`, `001.txt`, ..., plus optional `manifest.json`).
 - **Save Local & Reopen Sets**: Save references, generated images, and `.txt` captions directly to disk under `data/sets/<trigger-word>/` and reopen any character set later to inspect or contribute more frames.
 - **Additive Export to Fizgig**: Export approved images and `.txt` captions directly into `FIZGIG_TRAIN_DIR/<trigger_word>/` with automatic sequential numbering (`001`, `002`, ...) so repeated runs append cleanly without overwriting earlier frames.

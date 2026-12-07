@@ -1,4 +1,5 @@
 import { Play, Square } from 'lucide-react';
+import { DATASET_MODE_META } from '../config/datasetModes';
 import {
   formatUsd,
   getModelConfig,
@@ -33,6 +34,7 @@ export function CostEstimateBox({
   onCancel,
 }: CostEstimateBoxProps) {
   const model = getModelConfig(settings.modelId);
+  const modeMeta = DATASET_MODE_META[settings.datasetMode];
   const canGenerate = hasFaceRef && plannedCount > 0 && !isGenerating;
 
   return (
@@ -84,7 +86,7 @@ export function CostEstimateBox({
             <Play className="w-4 h-4 fill-current" />
             <span>
               {!hasFaceRef
-                ? 'Upload Face Reference First'
+                ? modeMeta.missingRefCta
                 : plannedCount === 0
                   ? 'Select at Least 1 Prompt'
                   : hasExistingGallery

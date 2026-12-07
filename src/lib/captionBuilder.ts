@@ -21,7 +21,11 @@ export function buildTrainingCaption(
     segments.push(trimmedTrigger);
   }
 
-  if (settings.subjectMode === 'female') {
+  if (settings.datasetMode === 'object') {
+    if (settings.customSubject.trim()) {
+      segments.push(settings.customSubject.trim());
+    }
+  } else if (settings.subjectMode === 'female') {
     segments.push('woman');
   } else if (settings.subjectMode === 'male') {
     segments.push('man');

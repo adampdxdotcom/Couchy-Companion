@@ -20,12 +20,14 @@ export interface ReferencePayload {
 }
 
 export interface GenerateRequestBody {
+  datasetMode?: 'character' | 'outfit' | 'object';
   modelId?: string;
   imageSize?: string;
   aspectRatio?: string;
   promptText?: string;
   subjectMode?: 'match' | 'female' | 'male' | 'custom';
   customSubject?: string;
+  outfitKeepSameModel?: boolean;
   styleMode?: 'match' | 'photorealistic' | 'cartoon';
   forceNeutralBackground?: boolean;
   faceRefId?: string;
@@ -58,43 +60,93 @@ function getGeminiClient(): GoogleGenAI {
   });
 }
 
-// Assemble concise identity-anchoring instructions paired with scene & global modifiers.
+// Assemble mode-specific anchoring instructions paired with scene & global modifiers.
 function buildGenerationPrompt(
   body: GenerateRequestBody,
-  hasBody: boolean
+  hasSecondaryRef: boolean
 ): string {
+  const mode =
+    body.datasetMode === 'outfit' || body.datasetMode === 'object'
+      ? body.datasetMode
+      : 'character';
   const lines: string[] = [];
 
-  if (hasBody) {
+  if (mode === 'outfit') {
     lines.push(
-      'Generate a single cohesive image of the exact same character shown in the reference images.'
+      'Generate a single cohesive image featuring a person wearing the exact same outfit shown in the reference image(s).'
     );
     lines.push(
-      'Image 1 is the Face Reference: strictly preserve facial structure, eyes, nose, mouth, skin tone, hair color, and distinguishing facial traits.'
+      'Image 1 is the Primary Outfit Reference: strictly preserve garment silhouette, cut, fabric texture, colors, patterns, seams, prints, and hardware/fasteners.'
+    );
+    if (hasSecondaryRef) {
+      lines.push(
+        'Image 2 is the Back / Detail Reference: use it to maintain accurate rear construction, side fit, and fine material details.'
+      );
+    }
+    if (body.outfitKeepSameModel) {
+      lines.push(
+        'Wearer identity: keep the same model/person shown wearing the outfit in the reference image.'
+      );
+    } else {
+      lines.push(
+        'Wearer identity: feature a natural, varied everyday model (vary face, hairstyle, and build from the reference so the focus stays strictly on the outfit itself).'
+      );
+    }
+    if (body.subjectMode === 'female') {
+      lines.push('Wearer descriptor: woman / female model.');
+    } else if (body.subjectMode === 'male') {
+      lines.push('Wearer descriptor: man / male model.');
+    } else if (body.subjectMode === 'custom' && body.customSubject?.trim()) {
+      lines.push(`Wearer descriptor: ${body.customSubject.trim()}.`);
+    }
+  } else if (mode === 'object') {
+    lines.push(
+      'Generate a single cohesive image of the exact same physical object shown in the reference image(s).'
     );
     lines.push(
-      'Image 2 is the Body Reference: preserve the character build, height proportions, and overall physique for wider or full-body framing.'
+      'Image 1 is the Primary Object Reference: strictly preserve exact geometry, proportions, material finish, colors, surface texture, logos, markings, and fine craftsmanship.'
     );
+    if (hasSecondaryRef) {
+      lines.push(
+        'Image 2 is the Alternate Angle / Detail Reference: use it to ensure 3D consistency across sides, seams, and close-up hardware details.'
+      );
+    }
+    if (body.customSubject?.trim()) {
+      lines.push(`Object descriptor: ${body.customSubject.trim()}.`);
+    }
   } else {
-    lines.push(
-      'Generate a single cohesive image of the exact same character shown in the Face Reference image.'
-    );
-    lines.push(
-      'Strictly preserve the facial identity, bone structure, eyes, skin tone, hairstyle, and distinguishing features from the reference.'
-    );
-  }
-
-  if (body.subjectMode === 'female') {
-    lines.push('Subject descriptor: woman / female character.');
-  } else if (body.subjectMode === 'male') {
-    lines.push('Subject descriptor: man / male character.');
-  } else if (body.subjectMode === 'custom' && body.customSubject?.trim()) {
-    lines.push(`Subject descriptor: ${body.customSubject.trim()}.`);
+    if (hasSecondaryRef) {
+      lines.push(
+        'Generate a single cohesive image of the exact same character shown in the reference images.'
+      );
+      lines.push(
+        'Image 1 is the Face Reference: strictly preserve facial structure, eyes, nose, mouth, skin tone, hair color, and distinguishing facial traits.'
+      );
+      lines.push(
+        'Image 2 is the Body Reference: preserve the character build, height proportions, and overall physique for wider or full-body framing.'
+      );
+    } else {
+      lines.push(
+        'Generate a single cohesive image of the exact same character shown in the Face Reference image.'
+      );
+      lines.push(
+        'Strictly preserve the facial identity, bone structure, eyes, skin tone, hairstyle, and distinguishing features from the reference.'
+      );
+    }
+    if (body.subjectMode === 'female') {
+      lines.push('Subject descriptor: woman / female character.');
+    } else if (body.subjectMode === 'male') {
+      lines.push('Subject descriptor: man / male character.');
+    } else if (body.subjectMode === 'custom' && body.customSubject?.trim()) {
+      lines.push(`Subject descriptor: ${body.customSubject.trim()}.`);
+    }
   }
 
   if (body.styleMode === 'photorealistic') {
     lines.push(
-      'Visual style: crisp natural photorealistic photography, authentic skin texture, realistic camera optics.'
+      mode === 'object'
+        ? 'Visual style: crisp natural photorealistic photography, authentic material texture, realistic camera optics.'
+        : 'Visual style: crisp natural photorealistic photography, authentic texture, realistic camera optics.'
     );
   } else if (body.styleMode === 'cartoon') {
     lines.push(
@@ -107,12 +159,12 @@ function buildGenerationPrompt(
   }
 
   lines.push(
-    `Scene, framing, pose, and lighting: ${(body.promptText || '').trim()}`
+    `Scene, framing, angle, and lighting: ${(body.promptText || '').trim()}`
   );
 
   if (body.forceNeutralBackground) {
     lines.push(
-      'Background override: place the character against a clean, plain neutral colored studio background with no distracting scenery or props.'
+      'Background override: place the subject against a clean, plain neutral colored studio background with no distracting scenery or extra props.'
     );
   }
 

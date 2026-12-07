@@ -9,15 +9,22 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { STARTER_PROMPT_BUCKETS } from '../data/starterPrompts';
+import { DATASET_MODE_META } from '../config/datasetModes';
+import { getStarterBuckets } from '../data/starterPrompts';
 import {
   exportPromptLibraryJson,
   parsePromptLibraryJson,
 } from '../lib/promptLibraryIO';
-import type { PromptBucket, PromptItem, SamplingMode } from '../types/dataset';
+import type {
+  DatasetMode,
+  PromptBucket,
+  PromptItem,
+  SamplingMode,
+} from '../types/dataset';
 
 interface PromptLibraryDrawerProps {
   open: boolean;
+  datasetMode: DatasetMode;
   activeBucketId: string;
   buckets: PromptBucket[];
   samplingMode: SamplingMode;
@@ -32,6 +39,7 @@ interface PromptLibraryDrawerProps {
  */
 export function PromptLibraryDrawer({
   open,
+  datasetMode,
   activeBucketId,
   buckets,
   samplingMode,
@@ -49,6 +57,7 @@ export function PromptLibraryDrawer({
 
   if (!open) return null;
 
+  const modeMeta = DATASET_MODE_META[datasetMode];
   const currentBucket =
     buckets.find((b) => b.id === activeBucketId) ?? buckets[0];
 
@@ -110,7 +119,7 @@ export function PromptLibraryDrawer({
         <div className="px-6 py-4 border-b border-[#262932] flex items-center justify-between gap-4 shrink-0">
           <div>
             <h2 className="text-base font-semibold text-[#F3F4F6]">
-              Prompt Library
+              {modeMeta.label} Prompt Library
             </h2>
             <p className="text-xs text-[#8B92A2]">
               Edit, toggle, pin specific prompts, or import/export JSON libraries.
@@ -146,14 +155,19 @@ export function PromptLibraryDrawer({
             <button
               type="button"
               onClick={() => {
-                onUpdateBuckets(STARTER_PROMPT_BUCKETS);
-                onSelectBucket(STARTER_PROMPT_BUCKETS[0].id);
+                const defaults = getStarterBuckets(datasetMode);
+                const count = defaults.reduce(
+                  (sum, b) => sum + b.prompts.length,
+                  0
+                );
+                onUpdateBuckets(defaults);
+                onSelectBucket(defaults[0].id);
                 setImportFeedback({
                   type: 'ok',
-                  text: 'Restored default 100-prompt starter library.',
+                  text: `Restored default ${count}-prompt ${modeMeta.label} starter library.`,
                 });
               }}
-              title="Reset to starter prompts"
+              title={`Reset to ${modeMeta.label.toLowerCase()} starter prompts`}
               className="p-1.5 rounded-md text-[#8B92A2] hover:text-[#F3F4F6] hover:bg-[#1E2129] cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />

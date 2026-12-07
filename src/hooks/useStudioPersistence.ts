@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
-  STARTER_PROMPT_BUCKETS,
+  STARTER_BUCKETS_BY_MODE,
   STARTER_PROMPTS_VERSION,
+  getStarterBuckets,
 } from '../data/starterPrompts';
 import {
   loadConfigState,
@@ -10,6 +11,7 @@ import {
   saveMediaState,
 } from '../lib/storage';
 import type {
+  DatasetMode,
   ExportSettings,
   GalleryItem,
   GenerationSettings,
@@ -19,11 +21,13 @@ import type {
 } from '../types/dataset';
 
 export const DEFAULT_SETTINGS: GenerationSettings = {
+  datasetMode: 'character',
   modelId: 'gemini-nano-banana-2.1',
   imageSize: '1K',
   aspectRatio: '1:1',
   subjectMode: 'match',
   customSubject: '',
+  outfitKeepSameModel: false,
   styleMode: 'match',
   forceNeutralBackground: false,
 };
@@ -38,9 +42,12 @@ export const DEFAULT_EXPORT_SETTINGS: ExportSettings = {
  * Appends unseen starter prompts to matching saved buckets during library upgrades
  * while preserving user edits, enabled/pinned states, counts, and custom prompts.
  */
-function mergeNewStarterPrompts(savedBuckets: PromptBucket[]): PromptBucket[] {
+function mergeNewStarterPrompts(
+  mode: DatasetMode,
+  savedBuckets: PromptBucket[]
+): PromptBucket[] {
   const starterById = new Map(
-    STARTER_PROMPT_BUCKETS.map((bucket) => [bucket.id, bucket])
+    getStarterBuckets(mode).map((bucket) => [bucket.id, bucket])
   );
 
   return savedBuckets.map((bucket) => {
@@ -60,16 +67,29 @@ function mergeNewStarterPrompts(savedBuckets: PromptBucket[]): PromptBucket[] {
   });
 }
 
+function hydrateBucketsForMode(
+  mode: DatasetMode,
+  saved: PromptBucket[] | undefined,
+  needsMerge: boolean
+): PromptBucket[] {
+  if (!Array.isArray(saved) || saved.length === 0) {
+    return getStarterBuckets(mode);
+  }
+  return needsMerge ? mergeNewStarterPrompts(mode, saved) : saved;
+}
+
 /**
  * Owns browser-session state hydration and automatic persistence
- * (localStorage for config/prompts, IndexedDB for references and gallery frames).
+ * (localStorage for config/prompts per mode, IndexedDB for references and gallery frames).
  */
 export function useStudioPersistence() {
   const [hydrated, setHydrated] = useState(false);
   const [faceRef, setFaceRef] = useState<ReferenceImage | null>(null);
   const [bodyRef, setBodyRef] = useState<ReferenceImage | null>(null);
   const [settings, setSettings] = useState<GenerationSettings>(DEFAULT_SETTINGS);
-  const [buckets, setBuckets] = useState<PromptBucket[]>(STARTER_PROMPT_BUCKETS);
+  const [bucketsByMode, setBucketsByMode] = useState<
+    Record<DatasetMode, PromptBucket[]>
+  >(STARTER_BUCKETS_BY_MODE);
   const [samplingMode, setSamplingMode] = useState<SamplingMode>('per-bucket');
   const [totalTargetCount, setTotalTargetCount] = useState<number>(20);
   const [exportSettings, setExportSettings] = useState<ExportSettings>(
@@ -77,20 +97,47 @@ export function useStudioPersistence() {
   );
   const [gallery, setGallery] = useState<GalleryItem[]>([]);
 
+  const activeMode = settings.datasetMode;
+  const buckets = bucketsByMode[activeMode] ?? getStarterBuckets(activeMode);
+
+  const setBuckets = useCallback(
+    (
+      updater:
+        | PromptBucket[]
+        | ((prev: PromptBucket[]) => PromptBucket[])
+    ) => {
+      setBucketsByMode((prevMap) => {
+        const current = prevMap[activeMode] ?? getStarterBuckets(activeMode);
+        const next =
+          typeof updater === 'function' ? updater(current) : updater;
+        return { ...prevMap, [activeMode]: next };
+      });
+    },
+    [activeMode]
+  );
+
   useEffect(() => {
     const savedConfig = loadConfigState();
     if (savedConfig) {
       if (savedConfig.settings) {
         setSettings({ ...DEFAULT_SETTINGS, ...savedConfig.settings });
       }
-      if (Array.isArray(savedConfig.buckets) && savedConfig.buckets.length > 0) {
-        const savedVersion = savedConfig.starterPromptsVersion ?? 1;
-        setBuckets(
-          savedVersion < STARTER_PROMPTS_VERSION
-            ? mergeNewStarterPrompts(savedConfig.buckets)
-            : savedConfig.buckets
-        );
-      }
+      const savedVersion = savedConfig.starterPromptsVersion ?? 1;
+      const needsMerge = savedVersion < STARTER_PROMPTS_VERSION;
+
+      const legacyCharBuckets = savedConfig.buckets;
+      const savedMap = savedConfig.bucketsByMode;
+
+      setBucketsByMode({
+        character: hydrateBucketsForMode(
+          'character',
+          savedMap?.character ?? legacyCharBuckets,
+          needsMerge
+        ),
+        outfit: hydrateBucketsForMode('outfit', savedMap?.outfit, needsMerge),
+        object: hydrateBucketsForMode('object', savedMap?.object, needsMerge),
+      });
+
       if (savedConfig.samplingMode) setSamplingMode(savedConfig.samplingMode);
       if (typeof savedConfig.totalTargetCount === 'number') {
         setTotalTargetCount(savedConfig.totalTargetCount);
@@ -130,13 +177,20 @@ export function useStudioPersistence() {
     if (!hydrated) return;
     saveConfigState({
       settings,
-      buckets,
+      bucketsByMode,
       samplingMode,
       totalTargetCount,
       exportSettings,
       starterPromptsVersion: STARTER_PROMPTS_VERSION,
     });
-  }, [hydrated, settings, buckets, samplingMode, totalTargetCount, exportSettings]);
+  }, [
+    hydrated,
+    settings,
+    bucketsByMode,
+    samplingMode,
+    totalTargetCount,
+    exportSettings,
+  ]);
 
   useEffect(() => {
     if (!hydrated) return;

@@ -1,9 +1,22 @@
 import { useRef, useState } from 'react';
-import { ImagePlus, Loader2, RefreshCw, Trash2, User, UserRound } from 'lucide-react';
+import {
+  Box,
+  ImagePlus,
+  Layers,
+  Loader2,
+  RefreshCw,
+  Scan,
+  Shirt,
+  Trash2,
+  User,
+  UserRound,
+} from 'lucide-react';
+import { DATASET_MODE_META } from '../config/datasetModes';
 import { deleteUploadedReference, uploadReferenceImage } from '../lib/imageUtils';
-import type { ReferenceImage } from '../types/dataset';
+import type { DatasetMode, ReferenceImage } from '../types/dataset';
 
 interface ReferenceUploaderProps {
+  datasetMode: DatasetMode;
   faceRef: ReferenceImage | null;
   bodyRef: ReferenceImage | null;
   onFaceChange: (img: ReferenceImage | null) => void;
@@ -15,9 +28,38 @@ interface DropSlotProps {
   requirementText: string;
   hint: string;
   image: ReferenceImage | null;
-  icon: 'face' | 'body';
+  datasetMode: DatasetMode;
+  slot: 'primary' | 'secondary';
   onSelect: (img: ReferenceImage | null) => void;
   onError: (msg: string) => void;
+}
+
+function SlotIcon({
+  datasetMode,
+  slot,
+}: {
+  datasetMode: DatasetMode;
+  slot: 'primary' | 'secondary';
+}) {
+  if (datasetMode === 'outfit') {
+    return slot === 'primary' ? (
+      <Shirt className="w-4 h-4" />
+    ) : (
+      <Layers className="w-4 h-4" />
+    );
+  }
+  if (datasetMode === 'object') {
+    return slot === 'primary' ? (
+      <Box className="w-4 h-4" />
+    ) : (
+      <Scan className="w-4 h-4" />
+    );
+  }
+  return slot === 'primary' ? (
+    <User className="w-4 h-4" />
+  ) : (
+    <UserRound className="w-4 h-4" />
+  );
 }
 
 function UploadSlot({
@@ -25,7 +67,8 @@ function UploadSlot({
   requirementText,
   hint,
   image,
-  icon,
+  datasetMode,
+  slot,
   onSelect,
   onError,
 }: DropSlotProps) {
@@ -139,10 +182,8 @@ function UploadSlot({
           <div className="w-8 h-8 rounded-md bg-[#1B1E26] border border-[#2B2F3A] flex items-center justify-center mb-2 text-[#9CA3B2]">
             {uploading ? (
               <Loader2 className="w-4 h-4 text-[#E5A93B] animate-spin" />
-            ) : icon === 'face' ? (
-              <User className="w-4 h-4" />
             ) : (
-              <UserRound className="w-4 h-4" />
+              <SlotIcon datasetMode={datasetMode} slot={slot} />
             )}
           </div>
           <span className="text-xs font-medium text-[#D5D9E2] inline-flex items-center gap-1">
@@ -159,49 +200,51 @@ function UploadSlot({
 }
 
 /**
- * Step 1: Reference Character Upload (1 Required Face + 1 Optional Body).
+ * Step 1: Reference Upload (1 Required Primary + 1 Optional Secondary) adapted to active mode.
  */
 export function ReferenceUploader({
+  datasetMode,
   faceRef,
   bodyRef,
   onFaceChange,
   onBodyChange,
 }: ReferenceUploaderProps) {
   const [errorMsg, setErrorMsg] = useState('');
+  const meta = DATASET_MODE_META[datasetMode];
 
   return (
-    <section className="space-y-3">
+    <section className="space-y-3 pt-4 border-t border-[#262932]">
       <div className="flex items-baseline justify-between">
         <h2 className="text-sm font-semibold text-[#F3F4F6]">
-          1. Reference Character
+          {meta.uploadHeading}
         </h2>
         <span className="text-xs text-[#7D8494]">Anchored to every shot</span>
       </div>
 
       <div className="grid grid-cols-2 gap-3">
         <UploadSlot
-          label="Face Reference"
+          label={meta.primaryLabel}
           requirementText="Required"
-          hint="Clear close-up headshot"
+          hint={meta.primaryHint}
           image={faceRef}
-          icon="face"
+          datasetMode={datasetMode}
+          slot="primary"
           onSelect={onFaceChange}
           onError={setErrorMsg}
         />
         <UploadSlot
-          label="Body Reference"
+          label={meta.secondaryLabel}
           requirementText="Optional"
-          hint="Full-body proportions"
+          hint={meta.secondaryHint}
           image={bodyRef}
-          icon="body"
+          datasetMode={datasetMode}
+          slot="secondary"
           onSelect={onBodyChange}
           onError={setErrorMsg}
         />
       </div>
 
-      {errorMsg && (
-        <p className="text-xs text-[#F87171]">{errorMsg}</p>
-      )}
+      {errorMsg && <p className="text-xs text-[#F87171]">{errorMsg}</p>}
     </section>
   );
 }

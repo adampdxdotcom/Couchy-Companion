@@ -1,4 +1,5 @@
 import type {
+  DatasetMode,
   ExportSettings,
   GalleryItem,
   GenerationSettings,
@@ -14,7 +15,8 @@ const STORE_NAME = 'media';
 
 export interface PersistedConfigState {
   settings: GenerationSettings;
-  buckets: PromptBucket[];
+  buckets?: PromptBucket[];
+  bucketsByMode?: Partial<Record<DatasetMode, PromptBucket[]>>;
   samplingMode: SamplingMode;
   totalTargetCount: number;
   exportSettings: ExportSettings;

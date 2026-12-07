@@ -84,7 +84,7 @@ export function OpenSetModal({
               Open Saved Set
             </h2>
             <p className="text-xs text-[#8B92A2]">
-              Pick a saved character folder from disk to inspect or add more frames.
+              Pick a saved dataset folder from disk to inspect or add more frames.
             </p>
           </div>
           <button
@@ -131,7 +131,7 @@ export function OpenSetModal({
                   : 'No matching sets'}
               </div>
               <p className="text-[11px] text-[#7D8494]">
-                Use Save Local in the gallery toolbar to store a character set.
+                Use Save Local in the gallery toolbar to store a dataset.
               </p>
             </div>
           ) : (
@@ -157,8 +157,13 @@ export function OpenSetModal({
                 </div>
 
                 <div className="min-w-0 flex-1">
-                  <div className="text-xs font-semibold text-[#F3F4F6] truncate">
-                    {item.triggerWord}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[#F3F4F6] truncate">
+                      {item.triggerWord}
+                    </span>
+                    <span className="text-[11px] text-[#9CA3B2] capitalize shrink-0">
+                      {item.datasetMode || 'character'}
+                    </span>
                   </div>
                   <div className="text-[11px] text-[#8B92A2] mt-0.5 flex items-center gap-1.5 truncate">
                     <span className="font-mono truncate">{item.slug}</span>
