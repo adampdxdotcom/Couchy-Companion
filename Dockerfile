@@ -17,7 +17,8 @@ WORKDIR /app
 ENV NODE_ENV=production \
     PORT=3000 \
     UPLOAD_DIR=/data/uploads \
-    SETS_DIR=/data/sets
+    SETS_DIR=/data/sets \
+    FIZGIG_EXPORT_DIR=/data/fizgig_training
 
 COPY package*.json ./
 RUN if [ -f package-lock.json ]; then npm ci --omit=dev; else npm install --omit=dev; fi && \
@@ -25,8 +26,9 @@ RUN if [ -f package-lock.json ]; then npm ci --omit=dev; else npm install --omit
 
 COPY --from=builder /app/dist ./dist
 
-# Prepare host-mounted upload and saved-set directories owned by 1000:1000
-RUN mkdir -p /data/uploads /data/sets && chown -R 1000:1000 /app /data/uploads /data/sets
+# Prepare host-mounted upload, saved-set, and Fizgig training directories owned by 1000:1000
+RUN mkdir -p /data/uploads /data/sets /data/fizgig_training && \
+    chown -R 1000:1000 /app /data/uploads /data/sets /data/fizgig_training
 
 USER 1000:1000
 

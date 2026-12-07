@@ -11,12 +11,13 @@ Upload a Face reference (and optional Body reference), pick or customize prompts
 - **Modular Prompt Buckets**: Ships with 40 starter prompts across 4 buckets (`Headshots & Expressions`, `Body & Poses`, `Candid Movement`, `Lighting`), with per-bucket counts, total auto-distribution, manual picking, inline editing, and JSON import/export.
 - **Live Curation & Graceful Recovery**: Polite 3-worker concurrency with progress tracking, Cancel Remaining, per-card Retry or Swap Prompt on failure, fullscreen Lightbox inspection, editable `.txt` captions, and `.zip` export (`001.png`, `001.txt`, ..., plus optional `manifest.json`).
 - **Save Local & Reopen Sets**: Save references, generated images, and `.txt` captions directly to disk under `data/sets/<trigger-word>/` and reopen any character set later to inspect or contribute more frames.
+- **Additive Export to Fizgig**: Export approved images and `.txt` captions directly into `FIZGIG_TRAIN_DIR/<trigger_word>/` with automatic sequential numbering (`001`, `002`, ...) so repeated runs append cleanly without overwriting earlier frames.
 
 ---
 
 ## Quick Start with Docker Compose (Recommended)
 
-Runs on host port **`9989`** as non-root **`1000:1000`**, storing uploaded reference images and saved character sets on the host.
+Runs on host port **`9989`** as non-root **`1000:1000`**, storing uploaded reference images, saved character sets, and Fizgig training exports on the host.
 
 1. **Create your `.env` file** from the template:
    ```bash
@@ -27,12 +28,13 @@ Runs on host port **`9989`** as non-root **`1000:1000`**, storing uploaded refer
    GEMINI_API_KEY="your-gemini-api-key"
    HOST_UPLOADS_PATH="/path/to/images/uploads"
    HOST_SETS_PATH="/path/to/Couchy-Companion/data/sets"
+   FIZGIG_TRAIN_DIR="/opt/baremetal/Fizgig/training_data"
    ```
 
 2. **Ensure the host directories exist and are owned by `1000:1000`**:
    ```bash
-   mkdir -p /path/to/images/uploads /path/to/Couchy-Companion/data/sets
-   chown -R 1000:1000 /path/to/images/uploads /path/to/Couchy-Companion/data/sets
+   mkdir -p /path/to/images/uploads /path/to/Couchy-Companion/data/sets /opt/baremetal/Fizgig/training_data
+   chown -R 1000:1000 /path/to/images/uploads /path/to/Couchy-Companion/data/sets /opt/baremetal/Fizgig/training_data
    ```
 
 3. **Build and launch**:

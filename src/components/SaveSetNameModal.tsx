@@ -1,21 +1,24 @@
 import { useEffect, useState } from 'react';
-import { HardDrive, X } from 'lucide-react';
+import { FolderOutput, HardDrive, X } from 'lucide-react';
 
 interface SaveSetNameModalProps {
   open: boolean;
+  mode: 'save' | 'fizgig';
   initialName: string;
-  isSaving: boolean;
+  isBusy: boolean;
   onClose: () => void;
-  onConfirm: (setName: string) => void;
+  onConfirm: (triggerWord: string) => void;
 }
 
 /**
- * Lightweight modal shown when clicking Save Local without a Trigger Word set yet.
+ * Lightweight modal shown when clicking Save Local or Export to Fizgig
+ * without a Trigger Word filled in yet.
  */
 export function SaveSetNameModal({
   open,
+  mode,
   initialName,
-  isSaving,
+  isBusy,
   onClose,
   onConfirm,
 }: SaveSetNameModalProps) {
@@ -27,16 +30,25 @@ export function SaveSetNameModal({
 
   if (!open) return null;
 
-  const slugPreview = name
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9_-]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 64);
+  const isFizgig = mode === 'fizgig';
+  const slugPreview = isFizgig
+    ? name
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, '_')
+        .replace(/[^a-z0-9_-]+/g, '_')
+        .replace(/^[_-]+|[_-]+$/g, '')
+        .slice(0, 64)
+    : name
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 64);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!slugPreview || isSaving) return;
+    if (!slugPreview || isBusy) return;
     onConfirm(name.trim());
   };
 
@@ -49,10 +61,12 @@ export function SaveSetNameModal({
         <div className="flex items-start justify-between gap-2">
           <div>
             <h3 className="text-sm font-semibold text-[#F3F4F6]">
-              Name This Character Set
+              {isFizgig ? 'Trigger Word for Fizgig Export' : 'Name This Character Set'}
             </h3>
             <p className="text-xs text-[#8B92A2] mt-0.5">
-              Used as the Trigger Word and folder name under data/sets/.
+              {isFizgig
+                ? 'Sets the Trigger Word and destination folder under training_data/.'
+                : 'Used as the Trigger Word and folder name under data/sets/.'}
             </p>
           </div>
           <button
@@ -75,7 +89,9 @@ export function SaveSetNameModal({
             className="w-full px-3 py-2 text-xs font-mono rounded-md bg-[#0D0E11] border border-[#2B2F3A] text-[#F3F4F6] placeholder-[#5F6675] focus:outline-none focus:border-[#E5A93B]"
           />
           <div className="text-[11px] font-mono text-[#7D8494] truncate">
-            data/sets/{slugPreview || '<trigger-word>'}/
+            {isFizgig
+              ? `training_data/${slugPreview || '<trigger_word>'}/`
+              : `data/sets/${slugPreview || '<trigger-word>'}/`}
           </div>
         </div>
 
@@ -89,11 +105,23 @@ export function SaveSetNameModal({
           </button>
           <button
             type="submit"
-            disabled={!slugPreview || isSaving}
+            disabled={!slugPreview || isBusy}
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-semibold bg-[#E5A93B] text-[#0D0E11] hover:bg-[#F0B94D] disabled:opacity-40 cursor-pointer"
           >
-            <HardDrive className="w-3.5 h-3.5" />
-            <span>{isSaving ? 'Saving...' : 'Save Local'}</span>
+            {isFizgig ? (
+              <FolderOutput className="w-3.5 h-3.5" />
+            ) : (
+              <HardDrive className="w-3.5 h-3.5" />
+            )}
+            <span>
+              {isBusy
+                ? isFizgig
+                  ? 'Exporting...'
+                  : 'Saving...'
+                : isFizgig
+                  ? 'Export to Fizgig'
+                  : 'Save Local'}
+            </span>
           </button>
         </div>
       </form>

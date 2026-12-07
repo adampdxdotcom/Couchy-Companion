@@ -76,3 +76,57 @@ export async function saveLocalSet(params: {
     relativePath: data.relativePath ?? `data/sets/${data.slug}`,
   };
 }
+
+/**
+ * Additively exports approved gallery items + captions to the Fizgig training folder.
+ */
+export async function exportToFizgig(params: {
+  triggerWord: string;
+  includeCaptions: boolean;
+  gallery: GalleryItem[];
+}): Promise<{
+  slug: string;
+  exportedCount: number;
+  startIndex: number;
+  endIndex: number;
+}> {
+  const approved = params.gallery
+    .filter((item) => item.status === 'done' && item.included && Boolean(item.imageDataUrl))
+    .map((item) => ({
+      imageDataUrl: item.imageDataUrl,
+      captionText: item.captionText,
+    }));
+
+  if (approved.length === 0) {
+    throw new Error('Select at least one approved image before exporting.');
+  }
+
+  const res = await fetch('/api/export/fizgig', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      triggerWord: params.triggerWord,
+      includeCaptions: params.includeCaptions,
+      items: approved,
+    }),
+  });
+
+  const data = (await res.json().catch(() => ({}))) as {
+    slug?: string;
+    exportedCount?: number;
+    startIndex?: number;
+    endIndex?: number;
+    error?: string;
+  };
+
+  if (!res.ok || !data.slug) {
+    throw new Error(data.error || 'Failed to export to Fizgig training directory.');
+  }
+
+  return {
+    slug: data.slug,
+    exportedCount: data.exportedCount ?? approved.length,
+    startIndex: data.startIndex ?? 1,
+    endIndex: data.endIndex ?? approved.length,
+  };
+}

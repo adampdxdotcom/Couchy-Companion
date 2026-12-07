@@ -1,4 +1,12 @@
-import { CheckSquare, FileText, HardDrive, Loader2, Square, Trash2 } from 'lucide-react';
+import {
+  CheckSquare,
+  FileText,
+  FolderOutput,
+  HardDrive,
+  Loader2,
+  Square,
+  Trash2,
+} from 'lucide-react';
 import type { ExportSettings, GalleryItem, PromptBucket } from '../types/dataset';
 
 interface GalleryToolbarProps {
@@ -8,6 +16,7 @@ interface GalleryToolbarProps {
   isGenerating: boolean;
   canSaveLocal: boolean;
   isSavingLocal: boolean;
+  isExportingFizgig: boolean;
   exportSettings: ExportSettings;
   onBucketFilterChange: (bucketId: string) => void;
   onSelectAll: () => void;
@@ -16,6 +25,7 @@ interface GalleryToolbarProps {
   onClearGallery: () => void;
   onExportSettingsChange: (patch: Partial<ExportSettings>) => void;
   onSaveLocal: () => void;
+  onExportFizgig: () => void;
 }
 
 /**
@@ -29,6 +39,7 @@ export function GalleryToolbar({
   isGenerating,
   canSaveLocal,
   isSavingLocal,
+  isExportingFizgig,
   exportSettings,
   onBucketFilterChange,
   onSelectAll,
@@ -37,6 +48,7 @@ export function GalleryToolbar({
   onClearGallery,
   onExportSettingsChange,
   onSaveLocal,
+  onExportFizgig,
 }: GalleryToolbarProps) {
   const totalCount = gallery.length;
   const completedCount = gallery.filter(
@@ -132,9 +144,9 @@ export function GalleryToolbar({
           </label>
         </div>
 
-        {/* Approved Count + Save Local */}
-        <div className="flex items-center gap-3">
-          <span className="text-xs font-mono tabular-nums text-[#8B92A2] whitespace-nowrap">
+        {/* Approved Count + Local Storage / Fizgig Actions */}
+        <div className="flex items-center gap-2.5">
+          <span className="text-xs font-mono tabular-nums text-[#8B92A2] whitespace-nowrap mr-0.5">
             {approvedCount} of {successCount} approved
           </span>
           <button
@@ -150,6 +162,20 @@ export function GalleryToolbar({
               <HardDrive className="w-3.5 h-3.5" />
             )}
             <span>{isSavingLocal ? 'Saving...' : 'Save Local'}</span>
+          </button>
+          <button
+            type="button"
+            disabled={approvedCount === 0 || isExportingFizgig || isGenerating}
+            onClick={onExportFizgig}
+            title="Append approved images and .txt captions to Fizgig training_data/<trigger_word>/"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-[#222631] border border-[#363B4A] text-[#F3F4F6] hover:border-[#E5A93B] hover:text-[#F6D38B] disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            {isExportingFizgig ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <FolderOutput className="w-3.5 h-3.5" />
+            )}
+            <span>{isExportingFizgig ? 'Exporting...' : 'Export to Fizgig'}</span>
           </button>
         </div>
       </div>

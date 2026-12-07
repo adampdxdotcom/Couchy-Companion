@@ -9,6 +9,10 @@ import {
   type ReferencePayload,
 } from './server/gemini.ts';
 import {
+  exportApprovedToFizgig,
+  type FizgigExportInput,
+} from './server/fizgigExport.ts';
+import {
   ensureSetsDir,
   isSetsDirWritable,
   listSavedSets,
@@ -175,6 +179,23 @@ async function startServer() {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'no-cache');
     return res.send(file.buffer);
+  });
+
+  // Additive export of approved images + captions into Fizgig training_data/<trigger>/
+  app.post('/api/export/fizgig', async (req, res) => {
+    try {
+      const payload = (req.body || {}) as FizgigExportInput;
+      const result = await exportApprovedToFizgig(payload);
+      return res.status(201).json(result);
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : 'Failed to export images to Fizgig training directory.';
+      const status =
+        message.includes('EACCES') || message.includes('EPERM') ? 500 : 400;
+      return res.status(status).json({ error: message });
+    }
   });
 
   // Generate one image anchored directly to the original reference(s)

@@ -12,7 +12,7 @@ import { ReferenceUploader } from './components/ReferenceUploader';
 import { SaveSetNameModal } from './components/SaveSetNameModal';
 import { TopBar } from './components/TopBar';
 import { useDatasetStudio } from './hooks/useDatasetStudio';
-import { openLocalSet, saveLocalSet } from './lib/setsClient';
+import { exportToFizgig, openLocalSet, saveLocalSet } from './lib/setsClient';
 import { exportDatasetZip } from './lib/zipExporter';
 
 export default function App() {
@@ -26,9 +26,12 @@ export default function App() {
   const [lightboxItemId, setLightboxItemId] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [isSavingLocal, setIsSavingLocal] = useState(false);
+  const [isExportingFizgig, setIsExportingFizgig] = useState(false);
   const [openModalOpen, setOpenModalOpen] = useState(false);
   const [isLoadingSet, setIsLoadingSet] = useState(false);
-  const [saveNameModalOpen, setSaveNameModalOpen] = useState(false);
+  const [nameModalMode, setNameModalMode] = useState<'save' | 'fizgig' | null>(
+    null
+  );
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [toast, setToast] = useState<{ type: 'ok' | 'err'; text: string } | null>(
     null
@@ -126,7 +129,7 @@ export default function App() {
         gallery: studio.gallery,
       });
 
-      setSaveNameModalOpen(false);
+      setNameModalMode(null);
       showToast(
         'ok',
         `Saved ${saved.savedCount} ${saved.savedCount === 1 ? 'image' : 'images'} to ${saved.relativePath}/`
@@ -144,10 +147,50 @@ export default function App() {
   const handleSaveLocalClick = () => {
     const existingTrigger = studio.exportSettings.triggerWord.trim();
     if (!existingTrigger) {
-      setSaveNameModalOpen(true);
+      setNameModalMode('save');
       return;
     }
     void executeSaveLocal(existingTrigger);
+  };
+
+  const executeExportFizgig = async (triggerWord: string) => {
+    try {
+      setIsExportingFizgig(true);
+      const trimmed = triggerWord.trim();
+      if (trimmed && trimmed !== studio.exportSettings.triggerWord) {
+        studio.setExportSettings((prev) => ({ ...prev, triggerWord: trimmed }));
+      }
+      const res = await exportToFizgig({
+        triggerWord: trimmed,
+        includeCaptions: studio.exportSettings.includeCaptions,
+        gallery: studio.gallery,
+      });
+      setNameModalMode(null);
+      const startPad = String(res.startIndex).padStart(3, '0');
+      const endPad = String(res.endIndex).padStart(3, '0');
+      const range =
+        res.startIndex === res.endIndex ? startPad : `${startPad}–${endPad}`;
+      showToast(
+        'ok',
+        `Exported ${res.exportedCount} ${res.exportedCount === 1 ? 'image' : 'images'} (${range}) to training_data/${res.slug}/`
+      );
+    } catch (err) {
+      showToast(
+        'err',
+        err instanceof Error ? err.message : 'Failed to export to Fizgig.'
+      );
+    } finally {
+      setIsExportingFizgig(false);
+    }
+  };
+
+  const handleExportFizgigClick = () => {
+    const existingTrigger = studio.exportSettings.triggerWord.trim();
+    if (!existingTrigger) {
+      setNameModalMode('fizgig');
+      return;
+    }
+    void executeExportFizgig(existingTrigger);
   };
 
   const handleOpenSavedSet = async (slug: string) => {
@@ -247,6 +290,7 @@ export default function App() {
             isGenerating={studio.isGeneratingBatch}
             canSaveLocal={canSaveLocal}
             isSavingLocal={isSavingLocal}
+            isExportingFizgig={isExportingFizgig}
             exportSettings={studio.exportSettings}
             onBucketFilterChange={setActiveBucketFilter}
             onSelectAll={() => studio.setAllIncluded(true, activeBucketFilter)}
@@ -259,6 +303,7 @@ export default function App() {
               studio.setExportSettings((prev) => ({ ...prev, ...patch }))
             }
             onSaveLocal={handleSaveLocalClick}
+            onExportFizgig={handleExportFizgigClick}
           />
 
           <div className="flex-1 overflow-y-auto p-6">
@@ -377,13 +422,20 @@ export default function App() {
         onSelectSet={(slug) => void handleOpenSavedSet(slug)}
       />
 
-      {/* Name Set Prompt Modal (when Trigger Word is blank) */}
+      {/* Name Set / Trigger Word Prompt Modal (when Trigger Word is blank) */}
       <SaveSetNameModal
-        open={saveNameModalOpen}
+        open={nameModalMode !== null}
+        mode={nameModalMode ?? 'save'}
         initialName={studio.exportSettings.triggerWord}
-        isSaving={isSavingLocal}
-        onClose={() => setSaveNameModalOpen(false)}
-        onConfirm={(setName) => void executeSaveLocal(setName)}
+        isBusy={nameModalMode === 'fizgig' ? isExportingFizgig : isSavingLocal}
+        onClose={() => setNameModalMode(null)}
+        onConfirm={(value) => {
+          if (nameModalMode === 'fizgig') {
+            void executeExportFizgig(value);
+          } else {
+            void executeSaveLocal(value);
+          }
+        }}
       />
 
       {/* Custom In-App Session Reset Confirmation (avoids window.confirm) */}

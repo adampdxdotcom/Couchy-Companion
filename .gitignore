@@ -8,4 +8,5 @@ coverage/
 !.env.example
 uploads/
 data/sets/
+data/fizgig_training/
 .aistudio/
