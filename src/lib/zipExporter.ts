@@ -6,22 +6,32 @@ import type {
 } from '../types/dataset';
 import { formatExportCaption } from './captionBuilder';
 
-function dataUrlToBlob(dataUrl: string): { blob: Blob; ext: string } {
-  const [header, base64] = dataUrl.split(',');
-  const mimeMatch = header.match(/data:([^;]+);base64/);
-  const mimeType = mimeMatch?.[1] || 'image/png';
-  const ext = mimeType.includes('jpeg') || mimeType.includes('jpg')
-    ? 'jpg'
-    : mimeType.includes('webp')
-      ? 'webp'
-      : 'png';
+function mimeToExt(mimeType: string): string {
+  if (mimeType.includes('jpeg') || mimeType.includes('jpg')) return 'jpg';
+  if (mimeType.includes('webp')) return 'webp';
+  return 'png';
+}
 
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
+async function imageSrcToBlob(src: string): Promise<{ blob: Blob; ext: string }> {
+  if (src.startsWith('data:')) {
+    const [header, base64] = src.split(',');
+    const mimeMatch = header.match(/data:([^;]+);base64/);
+    const mimeType = mimeMatch?.[1] || 'image/png';
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return { blob: new Blob([bytes], { type: mimeType }), ext: mimeToExt(mimeType) };
   }
-  return { blob: new Blob([bytes], { type: mimeType }), ext };
+
+  const res = await fetch(src);
+  if (!res.ok) {
+    throw new Error('Could not read one of the saved images for ZIP export.');
+  }
+  const blob = await res.blob();
+  const mimeType = blob.type || 'image/png';
+  return { blob, ext: mimeToExt(mimeType) };
 }
 
 /**
@@ -43,9 +53,10 @@ export async function exportDatasetZip(
   const zip = new JSZip();
   const manifestEntries: Array<Record<string, unknown>> = [];
 
-  approved.forEach((item, idx) => {
+  for (let idx = 0; idx < approved.length; idx++) {
+    const item = approved[idx];
     const seq = String(idx + 1).padStart(3, '0');
-    const { blob, ext } = dataUrlToBlob(item.imageDataUrl!);
+    const { blob, ext } = await imageSrcToBlob(item.imageDataUrl!);
     const imageFileName = `${seq}.${ext}`;
     zip.file(imageFileName, blob);
 
@@ -69,7 +80,7 @@ export async function exportDatasetZip(
       imageSize: item.imageSize,
       aspectRatio: item.aspectRatio,
     });
-  });
+  }
 
   if (exportSettings.includeManifest) {
     const manifest = {

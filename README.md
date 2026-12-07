@@ -10,27 +10,29 @@ Upload a Face reference (and optional Body reference), pick or customize prompts
 - **Editable Model & Cost Config**: Supports Nano Banana Fast (`gemini-3.1-flash-lite-image`), Nano Banana 2.1 (`gemini-nano-banana-2.1`), and Nano Banana Pro (`gemini-3-pro-image`) with configurable per-image USD rates in `src/config/models.ts`.
 - **Modular Prompt Buckets**: Ships with 40 starter prompts across 4 buckets (`Headshots & Expressions`, `Body & Poses`, `Candid Movement`, `Lighting`), with per-bucket counts, total auto-distribution, manual picking, inline editing, and JSON import/export.
 - **Live Curation & Graceful Recovery**: Polite 3-worker concurrency with progress tracking, Cancel Remaining, per-card Retry or Swap Prompt on failure, fullscreen Lightbox inspection, editable `.txt` captions, and `.zip` export (`001.png`, `001.txt`, ..., plus optional `manifest.json`).
+- **Save Local & Reopen Sets**: Save references, generated images, and `.txt` captions directly to disk under `data/sets/<trigger-word>/` and reopen any character set later to inspect or contribute more frames.
 
 ---
 
 ## Quick Start with Docker Compose (Recommended)
 
-Runs on host port **`9989`** as non-root **`1000:1000`**, storing uploaded reference images on the host.
+Runs on host port **`9989`** as non-root **`1000:1000`**, storing uploaded reference images and saved character sets on the host.
 
 1. **Create your `.env` file** from the template:
    ```bash
    cp .env.example .env
    ```
-   Edit `.env` and set your billing-enabled `GEMINI_API_KEY` and host uploads path:
+   Edit `.env` and set your billing-enabled `GEMINI_API_KEY` and host storage paths:
    ```env
    GEMINI_API_KEY="your-gemini-api-key"
    HOST_UPLOADS_PATH="/path/to/images/uploads"
+   HOST_SETS_PATH="/path/to/Couchy-Companion/data/sets"
    ```
 
-2. **Ensure the host uploads directory exists and is owned by `1000:1000`**:
+2. **Ensure the host directories exist and are owned by `1000:1000`**:
    ```bash
-   mkdir -p /path/to/images/uploads
-   chown -R 1000:1000 /path/to/images/uploads
+   mkdir -p /path/to/images/uploads /path/to/Couchy-Companion/data/sets
+   chown -R 1000:1000 /path/to/images/uploads /path/to/Couchy-Companion/data/sets
    ```
 
 3. **Build and launch**:

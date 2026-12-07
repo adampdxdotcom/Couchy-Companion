@@ -16,7 +16,8 @@ WORKDIR /app
 
 ENV NODE_ENV=production \
     PORT=3000 \
-    UPLOAD_DIR=/data/uploads
+    UPLOAD_DIR=/data/uploads \
+    SETS_DIR=/data/sets
 
 COPY package*.json ./
 RUN if [ -f package-lock.json ]; then npm ci --omit=dev; else npm install --omit=dev; fi && \
@@ -24,8 +25,8 @@ RUN if [ -f package-lock.json ]; then npm ci --omit=dev; else npm install --omit
 
 COPY --from=builder /app/dist ./dist
 
-# Prepare host-mounted upload directory and align ownership to 1000:1000 (node user)
-RUN mkdir -p /data/uploads && chown -R 1000:1000 /app /data/uploads
+# Prepare host-mounted upload and saved-set directories owned by 1000:1000
+RUN mkdir -p /data/uploads /data/sets && chown -R 1000:1000 /app /data/uploads /data/sets
 
 USER 1000:1000
 

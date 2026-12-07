@@ -6,10 +6,13 @@ import { GalleryCard } from './components/GalleryCard';
 import { GalleryToolbar } from './components/GalleryToolbar';
 import { LightboxModal } from './components/LightboxModal';
 import { ModelSettingsPanel } from './components/ModelSettingsPanel';
+import { OpenSetModal } from './components/OpenSetModal';
 import { PromptLibraryDrawer } from './components/PromptLibraryDrawer';
 import { ReferenceUploader } from './components/ReferenceUploader';
+import { SaveSetNameModal } from './components/SaveSetNameModal';
 import { TopBar } from './components/TopBar';
 import { useDatasetStudio } from './hooks/useDatasetStudio';
+import { openLocalSet, saveLocalSet } from './lib/setsClient';
 import { exportDatasetZip } from './lib/zipExporter';
 
 export default function App() {
@@ -22,6 +25,10 @@ export default function App() {
   const [activeBucketFilter, setActiveBucketFilter] = useState('all');
   const [lightboxItemId, setLightboxItemId] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
+  const [isSavingLocal, setIsSavingLocal] = useState(false);
+  const [openModalOpen, setOpenModalOpen] = useState(false);
+  const [isLoadingSet, setIsLoadingSet] = useState(false);
+  const [saveNameModalOpen, setSaveNameModalOpen] = useState(false);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [toast, setToast] = useState<{ type: 'ok' | 'err'; text: string } | null>(
     null
@@ -97,11 +104,84 @@ export default function App() {
     showToast('ok', 'Started a fresh session.');
   };
 
+  const executeSaveLocal = async (setName: string) => {
+    try {
+      setIsSavingLocal(true);
+      const trimmedName = setName.trim();
+      const nextExportSettings = {
+        ...studio.exportSettings,
+        triggerWord: trimmedName,
+      };
+      if (trimmedName && trimmedName !== studio.exportSettings.triggerWord) {
+        studio.setExportSettings(nextExportSettings);
+      }
+
+      const saved = await saveLocalSet({
+        setName: trimmedName,
+        triggerWord: trimmedName,
+        settings: studio.settings,
+        exportSettings: nextExportSettings,
+        faceRef: studio.faceRef,
+        bodyRef: studio.bodyRef,
+        gallery: studio.gallery,
+      });
+
+      setSaveNameModalOpen(false);
+      showToast(
+        'ok',
+        `Saved ${saved.savedCount} ${saved.savedCount === 1 ? 'image' : 'images'} to ${saved.relativePath}/`
+      );
+    } catch (err) {
+      showToast(
+        'err',
+        err instanceof Error ? err.message : 'Failed to save set to disk.'
+      );
+    } finally {
+      setIsSavingLocal(false);
+    }
+  };
+
+  const handleSaveLocalClick = () => {
+    const existingTrigger = studio.exportSettings.triggerWord.trim();
+    if (!existingTrigger) {
+      setSaveNameModalOpen(true);
+      return;
+    }
+    void executeSaveLocal(existingTrigger);
+  };
+
+  const handleOpenSavedSet = async (slug: string) => {
+    try {
+      setIsLoadingSet(true);
+      const loaded = await openLocalSet(slug);
+      studio.applySavedSet(loaded);
+      setActiveBucketFilter('all');
+      setLightboxItemId(null);
+      setOpenModalOpen(false);
+      showToast(
+        'ok',
+        `Opened "${loaded.triggerWord || loaded.slug}" (${loaded.gallery.length} images).`
+      );
+    } catch (err) {
+      showToast(
+        'err',
+        err instanceof Error ? err.message : 'Failed to open saved set.'
+      );
+    } finally {
+      setIsLoadingSet(false);
+    }
+  };
+
+  const canSaveLocal =
+    Boolean(studio.faceRef) ||
+    studio.gallery.some((item) => item.status === 'done');
+
   return (
     <div className="min-h-screen lg:h-screen bg-[#0D0E11] text-[#EDEEF2] flex flex-col lg:overflow-hidden">
       <TopBar
         approvedCount={approvedCount}
         isExporting={isExporting}
+        onOpenSavedSets={() => setOpenModalOpen(true)}
         onOpenLibrary={() => setLibraryOpen(true)}
         onResetSession={() => {
           if (studio.gallery.length > 0 || studio.faceRef) {
@@ -165,7 +245,8 @@ export default function App() {
             buckets={studio.buckets}
             activeBucketFilter={activeBucketFilter}
             isGenerating={studio.isGeneratingBatch}
-            isExporting={isExporting}
+            canSaveLocal={canSaveLocal}
+            isSavingLocal={isSavingLocal}
             exportSettings={studio.exportSettings}
             onBucketFilterChange={setActiveBucketFilter}
             onSelectAll={() => studio.setAllIncluded(true, activeBucketFilter)}
@@ -177,7 +258,7 @@ export default function App() {
             onExportSettingsChange={(patch) =>
               studio.setExportSettings((prev) => ({ ...prev, ...patch }))
             }
-            onExportZip={() => void handleExportZip()}
+            onSaveLocal={handleSaveLocalClick}
           />
 
           <div className="flex-1 overflow-y-auto p-6">
@@ -286,6 +367,23 @@ export default function App() {
         onRegenerateWithPrompt={(id, promptText) =>
           void studio.regenerateCard(id, promptText)
         }
+      />
+
+      {/* Open Saved Set Modal */}
+      <OpenSetModal
+        open={openModalOpen}
+        isLoadingSet={isLoadingSet}
+        onClose={() => setOpenModalOpen(false)}
+        onSelectSet={(slug) => void handleOpenSavedSet(slug)}
+      />
+
+      {/* Name Set Prompt Modal (when Trigger Word is blank) */}
+      <SaveSetNameModal
+        open={saveNameModalOpen}
+        initialName={studio.exportSettings.triggerWord}
+        isSaving={isSavingLocal}
+        onClose={() => setSaveNameModalOpen(false)}
+        onConfirm={(setName) => void executeSaveLocal(setName)}
       />
 
       {/* Custom In-App Session Reset Confirmation (avoids window.confirm) */}

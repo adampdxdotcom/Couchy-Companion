@@ -1,4 +1,4 @@
-import { CheckSquare, Download, FileText, Square, Trash2 } from 'lucide-react';
+import { CheckSquare, FileText, HardDrive, Loader2, Square, Trash2 } from 'lucide-react';
 import type { ExportSettings, GalleryItem, PromptBucket } from '../types/dataset';
 
 interface GalleryToolbarProps {
@@ -6,7 +6,8 @@ interface GalleryToolbarProps {
   buckets: PromptBucket[];
   activeBucketFilter: string;
   isGenerating: boolean;
-  isExporting: boolean;
+  canSaveLocal: boolean;
+  isSavingLocal: boolean;
   exportSettings: ExportSettings;
   onBucketFilterChange: (bucketId: string) => void;
   onSelectAll: () => void;
@@ -14,7 +15,7 @@ interface GalleryToolbarProps {
   onCancelRemaining: () => void;
   onClearGallery: () => void;
   onExportSettingsChange: (patch: Partial<ExportSettings>) => void;
-  onExportZip: () => void;
+  onSaveLocal: () => void;
 }
 
 /**
@@ -26,7 +27,8 @@ export function GalleryToolbar({
   buckets,
   activeBucketFilter,
   isGenerating,
-  isExporting,
+  canSaveLocal,
+  isSavingLocal,
   exportSettings,
   onBucketFilterChange,
   onSelectAll,
@@ -34,7 +36,7 @@ export function GalleryToolbar({
   onCancelRemaining,
   onClearGallery,
   onExportSettingsChange,
-  onExportZip,
+  onSaveLocal,
 }: GalleryToolbarProps) {
   const totalCount = gallery.length;
   const completedCount = gallery.filter(
@@ -130,19 +132,24 @@ export function GalleryToolbar({
           </label>
         </div>
 
-        {/* Export Summary + Action */}
+        {/* Approved Count + Save Local */}
         <div className="flex items-center gap-3">
           <span className="text-xs font-mono tabular-nums text-[#8B92A2] whitespace-nowrap">
             {approvedCount} of {successCount} approved
           </span>
           <button
             type="button"
-            disabled={approvedCount === 0 || isExporting}
-            onClick={onExportZip}
+            disabled={!canSaveLocal || isSavingLocal || isGenerating}
+            onClick={onSaveLocal}
+            title="Save references, generated frames, and captions to data/sets/<trigger-word>/"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-[#222631] border border-[#363B4A] text-[#F3F4F6] hover:border-[#E5A93B] hover:text-[#F6D38B] disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5" />
-            <span>{isExporting ? 'Bundling...' : 'Export .ZIP'}</span>
+            {isSavingLocal ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <HardDrive className="w-3.5 h-3.5" />
+            )}
+            <span>{isSavingLocal ? 'Saving...' : 'Save Local'}</span>
           </button>
         </div>
       </div>

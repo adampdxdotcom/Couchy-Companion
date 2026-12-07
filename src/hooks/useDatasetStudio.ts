@@ -15,6 +15,7 @@ import { clearMediaState } from '../lib/storage';
 import type {
   GalleryItem,
   GenerationSettings,
+  LoadedSavedSet,
   ReferenceImage,
 } from '../types/dataset';
 import { useStudioPersistence } from './useStudioPersistence';
@@ -337,7 +338,40 @@ export function useDatasetStudio() {
   const clearGalleryOnly = useCallback(() => {
     cancelRemaining();
     setGallery([]);
-  }, [cancelRemaining]);
+  }, [cancelRemaining, setGallery]);
+
+  // Hydrate studio state from a saved disk set so the user can inspect or add more frames.
+  const applySavedSet = useCallback(
+    (saved: LoadedSavedSet) => {
+      cancelRemaining();
+      setFaceRef(saved.faceRef);
+      setBodyRef(saved.bodyRef);
+      if (saved.settings) {
+        setSettings((prev) => {
+          const next = { ...prev, ...saved.settings };
+          next.imageSize = getEffectiveSize(next.modelId, next.imageSize);
+          return next;
+        });
+      }
+      setExportSettings((prev) => ({
+        ...prev,
+        ...saved.exportSettings,
+        triggerWord:
+          saved.triggerWord ||
+          saved.exportSettings?.triggerWord ||
+          prev.triggerWord,
+      }));
+      setGallery(saved.gallery);
+    },
+    [
+      cancelRemaining,
+      setFaceRef,
+      setBodyRef,
+      setSettings,
+      setExportSettings,
+      setGallery,
+    ]
+  );
 
   return {
     hydrated,
@@ -369,5 +403,6 @@ export function useDatasetStudio() {
     updateCardCaption,
     resetSession,
     clearGalleryOnly,
+    applySavedSet,
   };
 }

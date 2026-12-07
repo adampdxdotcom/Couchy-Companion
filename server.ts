@@ -9,6 +9,15 @@ import {
   type ReferencePayload,
 } from './server/gemini.ts';
 import {
+  ensureSetsDir,
+  isSetsDirWritable,
+  listSavedSets,
+  loadSavedSet,
+  readSetImageFile,
+  saveSetToDisk,
+  type SaveSetInput,
+} from './server/sets.ts';
+import {
   deleteUploadedImage,
   ensureUploadDir,
   isUploadDirWritable,
@@ -19,11 +28,22 @@ import {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Resolve a reference payload preferring server-stored uploadId over inline base64.
+// Resolve a reference image from disk (uploadId or saved set reference) with base64 fallback.
 async function resolveReferencePayload(
   uploadId?: string | null,
+  setRef?: { slug: string; fileName: string } | null,
   inlineRef?: ReferencePayload | null
 ): Promise<ReferencePayload | null> {
+  if (setRef?.slug && setRef?.fileName) {
+    const storedSetRef = await readSetImageFile(
+      setRef.slug,
+      'references',
+      setRef.fileName
+    );
+    if (storedSetRef) {
+      return { base64: storedSetRef.base64, mimeType: storedSetRef.mimeType };
+    }
+  }
   if (uploadId) {
     const stored = await readUploadedImage(uploadId);
     if (stored) {
@@ -40,21 +60,27 @@ async function startServer() {
   const app = express();
   const port = Number(process.env.PORT) || 3000;
 
-  // Ensure configured UPLOAD_DIR exists on startup (soft-fail so health reports permission issues).
   await ensureUploadDir().catch(() => undefined);
+  await ensureSetsDir().catch(() => undefined);
 
-  app.use(express.json({ limit: '25mb' }));
+  // Larger limit supports saving full multi-image datasets to disk in one request.
+  app.use(express.json({ limit: '150mb' }));
 
   app.get('/api/health', async (_req, res) => {
-    const uploadDirWritable = await isUploadDirWritable();
-    res.status(uploadDirWritable ? 200 : 503).json({
-      ok: uploadDirWritable,
+    const [uploadDirWritable, setsDirWritable] = await Promise.all([
+      isUploadDirWritable(),
+      isSetsDirWritable(),
+    ]);
+    const ok = uploadDirWritable && setsDirWritable;
+    res.status(ok ? 200 : 503).json({
+      ok,
       hasApiKey: Boolean(process.env.GEMINI_API_KEY),
       uploadDirWritable,
+      setsDirWritable,
     });
   });
 
-  // Save uploaded Face or Body reference image into UPLOAD_DIR.
+  // Upload & stream temporary Face/Body reference images (UPLOAD_DIR)
   app.post('/api/uploads', async (req, res) => {
     try {
       const { base64, mimeType } = (req.body || {}) as {
@@ -82,7 +108,6 @@ async function startServer() {
     }
   });
 
-  // Stream a saved reference image from UPLOAD_DIR with strict path confinement.
   app.get('/api/uploads/:fileName', async (req, res) => {
     const file = await readUploadedImage(req.params.fileName);
     if (!file) {
@@ -94,18 +119,71 @@ async function startServer() {
     return res.send(file.buffer);
   });
 
-  // Remove a previously uploaded reference image from UPLOAD_DIR.
   app.delete('/api/uploads/:fileName', async (req, res) => {
     const removed = await deleteUploadedImage(req.params.fileName);
     return res.json({ deleted: removed });
   });
 
-  // Generate one image anchored directly to the original uploaded reference(s).
+  // Saved character sets on disk (SETS_DIR/<trigger-word>/)
+  app.get('/api/sets', async (_req, res) => {
+    try {
+      const sets = await listSavedSets();
+      return res.json({ sets });
+    } catch (err) {
+      return res.status(500).json({
+        error: err instanceof Error ? err.message : 'Failed to list saved sets.',
+      });
+    }
+  });
+
+  app.post('/api/sets', async (req, res) => {
+    try {
+      const payload = (req.body || {}) as SaveSetInput;
+      const saved = await saveSetToDisk(payload);
+      return res.status(201).json(saved);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Failed to save set to disk.';
+      const status =
+        message.includes('EACCES') || message.includes('EPERM') ? 500 : 400;
+      return res.status(status).json({ error: message });
+    }
+  });
+
+  app.get('/api/sets/:slug', async (req, res) => {
+    const loaded = await loadSavedSet(req.params.slug);
+    if (!loaded) {
+      return res.status(404).json({ error: 'Saved set not found.' });
+    }
+    return res.json(loaded);
+  });
+
+  app.get('/api/sets/:slug/files/:bucket/:fileName', async (req, res) => {
+    const bucket = req.params.bucket;
+    if (bucket !== 'references' && bucket !== 'images') {
+      return res.status(404).json({ error: 'File not found.' });
+    }
+    const file = await readSetImageFile(
+      req.params.slug,
+      bucket,
+      req.params.fileName
+    );
+    if (!file) {
+      return res.status(404).json({ error: 'File not found.' });
+    }
+    res.setHeader('Content-Type', file.mimeType);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'no-cache');
+    return res.send(file.buffer);
+  });
+
+  // Generate one image anchored directly to the original reference(s)
   app.post('/api/generate-image', async (req, res) => {
     try {
       const body = (req.body || {}) as GenerateRequestBody;
       const facePayload = await resolveReferencePayload(
         body.faceRefId,
+        body.faceSetRef,
         body.faceRef
       );
       if (!facePayload) {
@@ -119,6 +197,7 @@ async function startServer() {
 
       const bodyPayload = await resolveReferencePayload(
         body.bodyRefId,
+        body.bodySetRef,
         body.bodyRef
       );
       const result = await generateCharacterImage(body, facePayload, bodyPayload);

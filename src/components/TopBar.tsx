@@ -1,8 +1,9 @@
-import { Download, Library, RotateCcw } from 'lucide-react';
+import { Download, FolderOpen, Library, RotateCcw } from 'lucide-react';
 
 interface TopBarProps {
   approvedCount: number;
   isExporting: boolean;
+  onOpenSavedSets: () => void;
   onOpenLibrary: () => void;
   onResetSession: () => void;
   onExportZip: () => void;
@@ -10,11 +11,12 @@ interface TopBarProps {
 
 /**
  * Clean 3-zone darkroom studio top bar:
- * [Brand Wordmark] — [Prompt Library / New Session] — [Download ZIP Primary Action]
+ * [Brand Wordmark] — [Open / Prompt Library / New Session] — [Download ZIP Primary Action]
  */
 export function TopBar({
   approvedCount,
   isExporting,
+  onOpenSavedSets,
   onOpenLibrary,
   onResetSession,
   onExportZip,
@@ -28,6 +30,14 @@ export function TopBar({
 
       {/* Zone 2: Concise workspace navigation actions */}
       <nav className="flex items-center gap-6 text-sm text-[#A1A7B5]">
+        <button
+          type="button"
+          onClick={onOpenSavedSets}
+          className="inline-flex items-center gap-2 hover:text-[#F3F4F6] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <FolderOpen className="w-4 h-4 text-[#8B92A2]" />
+          <span>Open</span>
+        </button>
         <button
           type="button"
           onClick={onOpenLibrary}

@@ -30,6 +30,8 @@ export interface GenerateRequestBody {
   forceNeutralBackground?: boolean;
   faceRefId?: string;
   bodyRefId?: string | null;
+  faceSetRef?: { slug: string; fileName: string } | null;
+  bodySetRef?: { slug: string; fileName: string } | null;
   faceRef?: ReferencePayload;
   bodyRef?: ReferencePayload | null;
 }

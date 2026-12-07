@@ -15,6 +15,7 @@ export type SamplingMode = 'per-bucket' | 'total' | 'manual';
 
 export interface ReferenceImage {
   uploadId?: string;
+  setRef?: { slug: string; fileName: string };
   dataUrl: string;
   base64?: string;
   mimeType: string;
@@ -81,4 +82,23 @@ export interface SampledPromptTask {
   bucketId: string;
   bucketName: string;
   prompt: PromptItem;
+}
+
+export interface SavedSetSummary {
+  slug: string;
+  triggerWord: string;
+  imageCount: number;
+  savedAt: string;
+  faceThumbUrl: string | null;
+}
+
+export interface LoadedSavedSet {
+  slug: string;
+  triggerWord: string;
+  savedAt: string;
+  settings: Partial<GenerationSettings>;
+  exportSettings: Partial<ExportSettings>;
+  faceRef: ReferenceImage | null;
+  bodyRef: ReferenceImage | null;
+  gallery: GalleryItem[];
 }

@@ -1,6 +1,7 @@
 node_modules
 dist
 uploads
+data/sets
 .git
 .gitignore
 .env

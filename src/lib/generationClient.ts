@@ -26,13 +26,16 @@ export async function requestSingleImage(
       forceNeutralBackground: settings.forceNeutralBackground,
       faceRefId: faceRef.uploadId,
       bodyRefId: bodyRef?.uploadId ?? null,
-      faceRef: faceRef.uploadId
-        ? undefined
-        : faceRef.base64
-          ? { base64: faceRef.base64, mimeType: faceRef.mimeType }
-          : undefined,
+      faceSetRef: faceRef.setRef ?? null,
+      bodySetRef: bodyRef?.setRef ?? null,
+      faceRef:
+        faceRef.uploadId || faceRef.setRef
+          ? undefined
+          : faceRef.base64
+            ? { base64: faceRef.base64, mimeType: faceRef.mimeType }
+            : undefined,
       bodyRef:
-        bodyRef && !bodyRef.uploadId && bodyRef.base64
+        bodyRef && !bodyRef.uploadId && !bodyRef.setRef && bodyRef.base64
           ? { base64: bodyRef.base64, mimeType: bodyRef.mimeType }
           : null,
     }),
