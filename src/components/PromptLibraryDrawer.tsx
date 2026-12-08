@@ -113,15 +113,15 @@ export function PromptLibraryDrawer({
   };
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-black/65 backdrop-blur-[2px]">
-      <div className="w-full max-w-2xl h-full bg-[#15171C] border-l border-[#262932] flex flex-col">
+    <div className="fixed inset-0 z-40 flex justify-end bg-black/80 backdrop-blur-sm">
+      <div className="w-full max-w-2xl h-full bg-zinc-950/98 backdrop-blur-2xl border-l border-zinc-800 shadow-2xl flex flex-col">
         {/* Drawer Header */}
-        <div className="px-6 py-4 border-b border-[#262932] flex items-center justify-between gap-4 shrink-0">
+        <div className="px-6 py-4 border-b border-zinc-800/80 flex items-center justify-between gap-4 shrink-0">
           <div>
-            <h2 className="text-base font-semibold text-[#F3F4F6]">
+            <h2 className="text-sm font-display font-semibold text-zinc-100">
               {modeMeta.label} Prompt Library
             </h2>
-            <p className="text-xs text-[#8B92A2]">
+            <p className="text-xs text-zinc-400">
               Edit, toggle, pin specific prompts, or import/export JSON libraries.
             </p>
           </div>
@@ -139,7 +139,7 @@ export function PromptLibraryDrawer({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-[#1C1F26] border border-[#2D313D] text-[#E5E7EB] hover:border-[#495062] cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-zinc-900 border border-zinc-800 text-zinc-200 hover:border-zinc-700 cursor-pointer whitespace-nowrap"
             >
               <Upload className="w-3.5 h-3.5" />
               Import JSON
@@ -147,7 +147,7 @@ export function PromptLibraryDrawer({
             <button
               type="button"
               onClick={handleExportJson}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-[#1C1F26] border border-[#2D313D] text-[#E5E7EB] hover:border-[#495062] cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-zinc-900 border border-zinc-800 text-zinc-200 hover:border-zinc-700 cursor-pointer whitespace-nowrap"
             >
               <Download className="w-3.5 h-3.5" />
               Export JSON
@@ -168,7 +168,7 @@ export function PromptLibraryDrawer({
                 });
               }}
               title={`Reset to ${modeMeta.label.toLowerCase()} starter prompts`}
-              className="p-1.5 rounded-md text-[#8B92A2] hover:text-[#F3F4F6] hover:bg-[#1E2129] cursor-pointer"
+              className="p-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-100 hover:border-zinc-700 cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
             </button>
@@ -176,7 +176,7 @@ export function PromptLibraryDrawer({
               type="button"
               onClick={onClose}
               aria-label="Close Prompt Library"
-              className="p-1.5 rounded-md text-[#8B92A2] hover:text-[#F3F4F6] hover:bg-[#1E2129] cursor-pointer"
+              className="p-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-100 hover:border-zinc-700 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -185,10 +185,10 @@ export function PromptLibraryDrawer({
 
         {importFeedback && (
           <div
-            className={`px-6 py-2 text-xs border-b border-[#262932] ${
+            className={`px-6 py-2 text-xs border-b border-zinc-800/80 ${
               importFeedback.type === 'ok'
-                ? 'bg-[#14231B] text-[#86EFAC]'
-                : 'bg-[#281619] text-[#FCA5A5]'
+                ? 'bg-emerald-950/60 text-emerald-200'
+                : 'bg-rose-950/60 text-rose-200'
             }`}
           >
             {importFeedback.text}
@@ -196,7 +196,7 @@ export function PromptLibraryDrawer({
         )}
 
         {/* Bucket Tabs */}
-        <div className="px-6 py-3 border-b border-[#262932] flex items-center gap-2 overflow-x-auto shrink-0">
+        <div className="px-6 py-3 border-b border-zinc-800/80 flex items-center gap-1.5 overflow-x-auto shrink-0">
           {buckets.map((bucket) => {
             const active = bucket.id === currentBucket.id;
             const enabledCount = bucket.prompts.filter((p) => p.enabled).length;
@@ -205,10 +205,10 @@ export function PromptLibraryDrawer({
                 key={bucket.id}
                 type="button"
                 onClick={() => onSelectBucket(bucket.id)}
-                className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   active
-                    ? 'bg-[#E5A93B] text-[#0D0E11] font-semibold'
-                    : 'bg-[#0D0E11] text-[#9CA3B2] border border-[#262932] hover:text-[#F3F4F6]'
+                    ? 'bg-amber-500 text-zinc-950 font-semibold'
+                    : 'bg-zinc-900 text-zinc-400 border border-zinc-800 hover:text-zinc-200 hover:border-zinc-700'
                 }`}
               >
                 {bucket.name}{' '}
@@ -223,7 +223,7 @@ export function PromptLibraryDrawer({
         {/* Add Prompt Form */}
         <form
           onSubmit={handleAddPrompt}
-          className="px-6 py-3 bg-[#101217] border-b border-[#262932] space-y-2 shrink-0"
+          className="px-6 py-3 bg-zinc-900/60 border-b border-zinc-800/80 space-y-2 shrink-0"
         >
           <div className="flex gap-2">
             <input
@@ -231,12 +231,12 @@ export function PromptLibraryDrawer({
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
               placeholder="New prompt title (e.g., Sunset Rooftop Portrait)"
-              className="flex-1 px-3 py-1.5 text-xs rounded-md bg-[#0D0E11] border border-[#2B2F3A] text-[#F3F4F6] placeholder-[#636A79] focus:outline-none focus:border-[#E5A93B]"
+              className="flex-1 px-2.5 py-1.5 text-xs rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-amber-500/60"
             />
             <button
               type="submit"
               disabled={!newTitle.trim() || !newText.trim()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-[#252934] text-[#F3F4F6] hover:bg-[#323746] disabled:opacity-40 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-zinc-950 disabled:opacity-50 cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" />
               Add Prompt
@@ -247,7 +247,7 @@ export function PromptLibraryDrawer({
             value={newText}
             onChange={(e) => setNewText(e.target.value)}
             placeholder="Describe framing, pose, expression, wardrobe, and lighting..."
-            className="w-full px-3 py-1.5 text-xs rounded-md bg-[#0D0E11] border border-[#2B2F3A] text-[#F3F4F6] placeholder-[#636A79] focus:outline-none focus:border-[#E5A93B]"
+            className="w-full px-2.5 py-1.5 text-xs rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-amber-500/60"
           />
         </form>
 
@@ -256,10 +256,10 @@ export function PromptLibraryDrawer({
           {currentBucket.prompts.map((prompt) => (
             <div
               key={prompt.id}
-              className={`p-3 rounded-lg border transition-colors ${
+              className={`p-3 rounded-xl border transition-colors ${
                 prompt.enabled
-                  ? 'border-[#262932] bg-[#0D0E11]/80'
-                  : 'border-[#1E2129] bg-[#0D0E11]/30 opacity-55'
+                  ? 'border-zinc-800 bg-zinc-900'
+                  : 'border-zinc-800/60 bg-zinc-900/40 opacity-55'
               }`}
             >
               <div className="flex items-center justify-between gap-2 mb-2">
@@ -278,8 +278,8 @@ export function PromptLibraryDrawer({
                     title={prompt.enabled ? 'Disable prompt' : 'Enable prompt'}
                     className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 cursor-pointer ${
                       prompt.enabled
-                        ? 'bg-[#E5A93B] border-[#E5A93B] text-[#0D0E11]'
-                        : 'border-[#464D5E] bg-transparent'
+                        ? 'bg-amber-500 border-amber-500 text-zinc-950'
+                        : 'border-zinc-600 bg-transparent'
                     }`}
                   >
                     {prompt.enabled && <Check className="w-3 h-3 stroke-[3]" />}
@@ -296,7 +296,7 @@ export function PromptLibraryDrawer({
                         )
                       )
                     }
-                    className="text-xs font-semibold text-[#E5E7EB] bg-transparent border-b border-transparent focus:border-[#E5A93B] focus:outline-none flex-1 min-w-0"
+                    className="text-xs font-semibold text-zinc-100 bg-transparent border-b border-transparent focus:border-amber-500/60 focus:outline-none flex-1 min-w-0"
                   />
                 </div>
 
@@ -315,10 +315,10 @@ export function PromptLibraryDrawer({
                         ? 'Unpin from manual/priority selection'
                         : 'Pin for manual or priority selection'
                     }
-                    className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] transition-colors cursor-pointer ${
+                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] transition-colors cursor-pointer ${
                       prompt.pinned
-                        ? 'bg-[#E5A93B]/20 text-[#F6D38B]'
-                        : 'text-[#7D8494] hover:text-[#D5D9E2]'
+                        ? 'bg-amber-500/10 border-amber-500/40 text-amber-200'
+                        : 'border-transparent text-zinc-500 hover:text-zinc-200'
                     }`}
                   >
                     <Pin className="w-3 h-3" />
@@ -332,7 +332,7 @@ export function PromptLibraryDrawer({
                       )
                     }
                     title="Delete prompt"
-                    className="p-1 text-[#7D8494] hover:text-[#F87171] cursor-pointer"
+                    className="p-1 text-zinc-500 hover:text-rose-400 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -349,7 +349,7 @@ export function PromptLibraryDrawer({
                     )
                   )
                 }
-                className="w-full text-xs text-[#B6BCC9] bg-[#14171D] border border-[#232732] rounded-md px-2.5 py-1.5 leading-relaxed focus:outline-none focus:border-[#E5A93B] resize-none"
+                className="w-full text-xs text-zinc-300 bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 leading-relaxed focus:outline-none focus:border-amber-500/60 resize-none"
               />
             </div>
           ))}

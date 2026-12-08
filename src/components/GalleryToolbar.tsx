@@ -63,22 +63,22 @@ export function GalleryToolbar({
     totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
 
   return (
-    <div className="bg-[#15171C] border-b border-[#262932] shrink-0">
+    <div className="bg-zinc-900 border-b border-zinc-800/80 shrink-0">
       {/* Live Batch Progress Bar */}
       {isGenerating && totalCount > 0 && (
-        <div className="px-6 py-2.5 bg-[#121419] border-b border-[#262932] flex items-center justify-between gap-4">
+        <div className="px-5 py-2.5 bg-zinc-950 border-b border-zinc-800/80 flex items-center justify-between gap-4">
           <div className="flex-1 min-w-0 space-y-1.5">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-[#E5E7EB]">
-                Generating character dataset
+              <span className="font-medium text-zinc-100">
+                Generating dataset
               </span>
-              <span className="font-mono tabular-nums text-[#F6D38B]">
+              <span className="font-mono tabular-nums text-amber-300">
                 Completed {completedCount} of {totalCount} ({progressPct}%)
               </span>
             </div>
-            <div className="h-1.5 w-full rounded-full bg-[#242834] overflow-hidden">
+            <div className="h-1.5 w-full rounded-full bg-zinc-800 overflow-hidden">
               <div
-                className="h-full bg-[#E5A93B] transition-all duration-200"
+                className="h-full bg-amber-500 transition-all duration-200"
                 style={{ width: `${progressPct}%` }}
               />
             </div>
@@ -86,7 +86,7 @@ export function GalleryToolbar({
           <button
             type="button"
             onClick={onCancelRemaining}
-            className="px-3 py-1.5 rounded-md text-xs font-medium bg-[#2B1A1D] border border-[#7F2931] text-[#FCA5A5] hover:bg-[#3A2025] whitespace-nowrap shrink-0 cursor-pointer"
+            className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-rose-500/10 border border-rose-500/30 text-rose-200 hover:bg-rose-500/20 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
           >
             Cancel Remaining
           </button>
@@ -94,13 +94,13 @@ export function GalleryToolbar({
       )}
 
       {/* Export & Captions Bar */}
-      <div className="px-6 py-3 flex flex-wrap items-center justify-between gap-4 border-b border-[#20232C]">
+      <div className="px-5 py-3 flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800/80">
         <div className="flex flex-wrap items-center gap-4">
           {/* Trigger Word Input */}
           <div className="flex items-center gap-2">
             <label
               htmlFor="trigger-word-input"
-              className="text-xs font-medium text-[#9CA3B2] whitespace-nowrap"
+              className="text-xs font-medium text-zinc-400 whitespace-nowrap"
             >
               Trigger Word
             </label>
@@ -112,41 +112,41 @@ export function GalleryToolbar({
                 onExportSettingsChange({ triggerWord: e.target.value })
               }
               placeholder="e.g., ohwx woman"
-              className="w-40 px-2.5 py-1.5 text-xs font-mono rounded-md bg-[#0D0E11] border border-[#2B2F3A] text-[#F3F4F6] placeholder-[#5F6675] focus:outline-none focus:border-[#E5A93B]"
+              className="w-40 px-2.5 py-1.5 text-xs font-mono rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-amber-500/60"
             />
           </div>
 
           {/* Captions Toggle */}
-          <label className="inline-flex items-center gap-2 text-xs text-[#D5D9E2] cursor-pointer select-none whitespace-nowrap">
+          <label className="inline-flex items-center gap-2 text-xs text-zinc-300 cursor-pointer select-none whitespace-nowrap">
             <input
               type="checkbox"
               checked={exportSettings.includeCaptions}
               onChange={(e) =>
                 onExportSettingsChange({ includeCaptions: e.target.checked })
               }
-              className="accent-[#E5A93B] w-3.5 h-3.5 rounded cursor-pointer"
+              className="accent-amber-500 w-3.5 h-3.5 rounded cursor-pointer"
             />
-            <FileText className="w-3.5 h-3.5 text-[#8B92A2]" />
+            <FileText className="w-3.5 h-3.5 text-zinc-400" />
             <span>Include .txt Captions</span>
           </label>
 
           {/* Manifest Toggle */}
-          <label className="inline-flex items-center gap-2 text-xs text-[#9CA3B2] cursor-pointer select-none whitespace-nowrap">
+          <label className="inline-flex items-center gap-2 text-xs text-zinc-400 cursor-pointer select-none whitespace-nowrap">
             <input
               type="checkbox"
               checked={exportSettings.includeManifest}
               onChange={(e) =>
                 onExportSettingsChange({ includeManifest: e.target.checked })
               }
-              className="accent-[#E5A93B] w-3.5 h-3.5 rounded cursor-pointer"
+              className="accent-amber-500 w-3.5 h-3.5 rounded cursor-pointer"
             />
             <span>Include manifest.json</span>
           </label>
         </div>
 
         {/* Approved Count + Local Storage / Fizgig Actions */}
-        <div className="flex items-center gap-2.5">
-          <span className="text-xs font-mono tabular-nums text-[#8B92A2] whitespace-nowrap mr-0.5">
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] font-mono tabular-nums text-zinc-400 whitespace-nowrap mr-1">
             {approvedCount} of {successCount} approved
           </span>
           <button
@@ -154,7 +154,7 @@ export function GalleryToolbar({
             disabled={!canSaveLocal || isSavingLocal || isGenerating}
             onClick={onSaveLocal}
             title="Save references, generated frames, and captions to data/sets/<trigger-word>/"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-[#222631] border border-[#363B4A] text-[#F3F4F6] hover:border-[#E5A93B] hover:text-[#F6D38B] disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-zinc-950 border border-zinc-800 text-zinc-200 hover:border-amber-500/50 hover:text-amber-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             {isSavingLocal ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -168,7 +168,7 @@ export function GalleryToolbar({
             disabled={approvedCount === 0 || isExportingFizgig || isGenerating}
             onClick={onExportFizgig}
             title="Append approved images and .txt captions to Fizgig training_data/<trigger_word>/"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-[#222631] border border-[#363B4A] text-[#F3F4F6] hover:border-[#E5A93B] hover:text-[#F6D38B] disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-zinc-950 border border-zinc-800 text-zinc-200 hover:border-amber-500/50 hover:text-amber-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             {isExportingFizgig ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -182,19 +182,22 @@ export function GalleryToolbar({
 
       {/* Filter & Bulk Curation Controls */}
       {totalCount > 0 && (
-        <div className="px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
-          {/* Interactive Bucket Filter Segmented Tabs */}
-          <div className="flex items-center gap-1 overflow-x-auto">
+        <div className="px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+          {/* Filter Chips matching DESIGN.md */}
+          <div className="flex items-center gap-1.5 overflow-x-auto">
             <button
               type="button"
               onClick={() => onBucketFilterChange('all')}
-              className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-2.5 py-1 rounded-md border text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeBucketFilter === 'all'
-                  ? 'bg-[#252934] text-[#F3F4F6]'
-                  : 'text-[#8B92A2] hover:text-[#E5E7EB]'
+                  ? 'border-amber-500/40 bg-amber-500/10 text-amber-200'
+                  : 'border-zinc-800 bg-zinc-950/60 text-zinc-400 hover:text-zinc-200'
               }`}
             >
-              All <span className="font-mono tabular-nums opacity-75">({totalCount})</span>
+              All{' '}
+              <span className="font-mono tabular-nums opacity-75">
+                ({totalCount})
+              </span>
             </button>
             {buckets.map((bucket) => {
               const count = gallery.filter((g) => g.bucketId === bucket.id).length;
@@ -205,10 +208,10 @@ export function GalleryToolbar({
                   key={bucket.id}
                   type="button"
                   onClick={() => onBucketFilterChange(bucket.id)}
-                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-md border text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     active
-                      ? 'bg-[#252934] text-[#F3F4F6]'
-                      : 'text-[#8B92A2] hover:text-[#E5E7EB]'
+                      ? 'border-amber-500/40 bg-amber-500/10 text-amber-200'
+                      : 'border-zinc-800 bg-zinc-950/60 text-zinc-400 hover:text-zinc-200'
                   }`}
                 >
                   {bucket.name}{' '}
@@ -221,12 +224,12 @@ export function GalleryToolbar({
           </div>
 
           {/* Select All / Deselect All / Clear */}
-          <div className="flex items-center gap-3 text-xs text-[#9CA3B2] shrink-0">
+          <div className="flex items-center gap-3 text-xs text-zinc-400 shrink-0">
             <button
               type="button"
               onClick={onSelectAll}
               disabled={successCount === 0}
-              className="inline-flex items-center gap-1 hover:text-[#F3F4F6] disabled:opacity-40 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1 hover:text-zinc-100 disabled:opacity-40 cursor-pointer whitespace-nowrap"
             >
               <CheckSquare className="w-3.5 h-3.5" />
               <span>Select All</span>
@@ -235,18 +238,18 @@ export function GalleryToolbar({
               type="button"
               onClick={onDeselectAll}
               disabled={approvedCount === 0}
-              className="inline-flex items-center gap-1 hover:text-[#F3F4F6] disabled:opacity-40 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1 hover:text-zinc-100 disabled:opacity-40 cursor-pointer whitespace-nowrap"
             >
               <Square className="w-3.5 h-3.5" />
               <span>Deselect All</span>
             </button>
-            <span className="text-[#363A47]" aria-hidden="true">
+            <span className="text-zinc-700" aria-hidden="true">
               |
             </span>
             <button
               type="button"
               onClick={onClearGallery}
-              className="inline-flex items-center gap-1 text-[#9CA3B2] hover:text-[#F87171] cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1 text-zinc-400 hover:text-rose-300 cursor-pointer whitespace-nowrap"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Clear</span>

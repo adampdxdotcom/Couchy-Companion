@@ -75,15 +75,15 @@ export function OpenSetModal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-[2px] flex items-center justify-center p-4">
-      <div className="w-full max-w-lg max-h-[82vh] bg-[#15171C] border border-[#2B2F3A] rounded-xl flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="w-full max-w-lg max-h-[82vh] bg-zinc-950/98 backdrop-blur-2xl border border-zinc-800 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="px-5 py-4 border-b border-[#262932] flex items-center justify-between gap-3 shrink-0">
+        <div className="px-5 py-4 border-b border-zinc-800/80 flex items-center justify-between gap-3 shrink-0">
           <div>
-            <h2 className="text-sm font-semibold text-[#F3F4F6]">
+            <h2 className="text-sm font-display font-semibold text-zinc-100">
               Open Saved Set
             </h2>
-            <p className="text-xs text-[#8B92A2]">
+            <p className="text-xs text-zinc-400">
               Pick a saved dataset folder from disk to inspect or add more frames.
             </p>
           </div>
@@ -91,7 +91,7 @@ export function OpenSetModal({
             type="button"
             onClick={onClose}
             aria-label="Close saved sets"
-            className="p-1.5 rounded-md text-[#8B92A2] hover:text-[#F3F4F6] hover:bg-[#222631] cursor-pointer"
+            className="p-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-100 hover:border-zinc-700 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -99,15 +99,15 @@ export function OpenSetModal({
 
         {/* Search */}
         {sets.length > 3 && (
-          <div className="px-5 py-3 border-b border-[#222630] bg-[#111318] shrink-0">
+          <div className="px-5 py-3 border-b border-zinc-800/80 bg-zinc-900/50 shrink-0">
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-[#6E7585] absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Filter by trigger word or folder..."
-                className="w-full pl-8 pr-3 py-1.5 text-xs rounded-md bg-[#0D0E11] border border-[#2B2F3A] text-[#F3F4F6] placeholder-[#636A79] focus:outline-none focus:border-[#E5A93B]"
+                className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-amber-500/60"
               />
             </div>
           </div>
@@ -116,21 +116,21 @@ export function OpenSetModal({
         {/* List Body */}
         <div className="flex-1 overflow-y-auto p-4 space-y-2">
           {loadingList ? (
-            <div className="py-12 flex flex-col items-center gap-2 text-xs text-[#8B92A2]">
-              <Loader2 className="w-5 h-5 text-[#E5A93B] animate-spin" />
+            <div className="py-12 flex flex-col items-center gap-2 text-xs text-zinc-400">
+              <Loader2 className="w-5 h-5 text-amber-400 animate-spin" />
               <span>Scanning saved sets...</span>
             </div>
           ) : error ? (
-            <div className="py-8 text-center text-xs text-[#FCA5A5]">{error}</div>
+            <div className="py-8 text-center text-xs text-rose-300">{error}</div>
           ) : filtered.length === 0 ? (
             <div className="py-12 text-center space-y-2">
-              <FolderOpen className="w-6 h-6 text-[#5B6272] mx-auto" />
-              <div className="text-xs font-medium text-[#D5D9E2]">
+              <FolderOpen className="w-6 h-6 text-zinc-600 mx-auto" />
+              <div className="text-xs font-medium text-zinc-200">
                 {sets.length === 0
                   ? 'No saved sets found on disk yet'
                   : 'No matching sets'}
               </div>
-              <p className="text-[11px] text-[#7D8494]">
+              <p className="text-[11px] text-zinc-500">
                 Use Save Local in the gallery toolbar to store a dataset.
               </p>
             </div>
@@ -141,9 +141,9 @@ export function OpenSetModal({
                 type="button"
                 disabled={isLoadingSet}
                 onClick={() => onSelectSet(item.slug)}
-                className="w-full p-2.5 rounded-lg border border-[#262932] bg-[#0D0E11]/80 hover:border-[#E5A93B]/70 hover:bg-[#12141A] transition-colors flex items-center gap-3 text-left disabled:opacity-50 cursor-pointer"
+                className="w-full p-2.5 rounded-xl border border-zinc-800 bg-zinc-900 hover:border-amber-500/50 hover:bg-zinc-900/90 transition-colors flex items-center gap-3 text-left disabled:opacity-50 cursor-pointer"
               >
-                <div className="w-12 h-12 rounded-md overflow-hidden bg-[#181B22] border border-[#262932] shrink-0 flex items-center justify-center">
+                <div className="w-12 h-12 rounded-lg overflow-hidden bg-zinc-950 border border-zinc-800 shrink-0 flex items-center justify-center">
                   {item.faceThumbUrl ? (
                     <img
                       src={item.faceThumbUrl}
@@ -152,20 +152,20 @@ export function OpenSetModal({
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <ImageIcon className="w-4 h-4 text-[#5B6272]" />
+                    <ImageIcon className="w-4 h-4 text-zinc-600" />
                   )}
                 </div>
 
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[#F3F4F6] truncate">
+                    <span className="text-xs font-semibold text-zinc-100 truncate">
                       {item.triggerWord}
                     </span>
-                    <span className="text-[11px] text-[#9CA3B2] capitalize shrink-0">
+                    <span className="text-[11px] text-zinc-400 capitalize shrink-0">
                       {item.datasetMode || 'character'}
                     </span>
                   </div>
-                  <div className="text-[11px] text-[#8B92A2] mt-0.5 flex items-center gap-1.5 truncate">
+                  <div className="text-[11px] text-zinc-400 mt-0.5 flex items-center gap-1.5 truncate">
                     <span className="font-mono truncate">{item.slug}</span>
                     <span aria-hidden="true">·</span>
                     <span className="font-mono tabular-nums shrink-0">
@@ -174,7 +174,7 @@ export function OpenSetModal({
                     {item.savedAt && (
                       <>
                         <span aria-hidden="true">·</span>
-                        <span className="truncate">
+                        <span className="truncate text-zinc-500">
                           {formatSavedDate(item.savedAt)}
                         </span>
                       </>

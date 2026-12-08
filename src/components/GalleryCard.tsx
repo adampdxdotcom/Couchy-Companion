@@ -52,16 +52,18 @@ export function GalleryCard({
 
   return (
     <article
-      className={`rounded-lg overflow-hidden bg-[#15171C] border transition-colors flex flex-col ${
-        item.status === 'done' && !item.included
-          ? 'border-[#232630] opacity-55'
-          : item.status === 'error'
-            ? 'border-[#5B252B]'
-            : 'border-[#262932] hover:border-[#3A404F]'
+      className={`rounded-lg overflow-hidden border transition-colors flex flex-col ${
+        item.status === 'done' && item.included
+          ? 'bg-zinc-900 border-amber-500 ring-1 ring-amber-500/40'
+          : item.status === 'done' && !item.included
+            ? 'bg-zinc-900/70 border-zinc-800 opacity-55 hover:opacity-80'
+            : item.status === 'error'
+              ? 'bg-zinc-900 border-rose-500/40'
+              : 'bg-zinc-900 border-zinc-800 hover:border-zinc-600'
       }`}
     >
       {/* Visual Frame */}
-      <div className={`relative w-full bg-[#0D0E11] overflow-hidden ${aspectClass}`}>
+      <div className={`relative w-full bg-zinc-950 overflow-hidden ${aspectClass}`}>
         {item.status === 'done' && item.imageDataUrl && (
           <>
             <button
@@ -77,7 +79,7 @@ export function GalleryCard({
                 className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
               />
               <div className="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition-colors flex items-center justify-center">
-                <span className="opacity-0 group-hover:opacity-100 transition-opacity p-2 rounded-md bg-black/70 text-white">
+                <span className="opacity-0 group-hover:opacity-100 transition-opacity p-2 rounded-lg bg-zinc-950/80 border border-zinc-800 text-zinc-100">
                   <Expand className="w-4 h-4" />
                 </span>
               </div>
@@ -94,8 +96,8 @@ export function GalleryCard({
               }
               className={`absolute top-2.5 left-2.5 w-6 h-6 rounded-md border flex items-center justify-center transition-colors cursor-pointer ${
                 item.included
-                  ? 'bg-[#E5A93B] border-[#E5A93B] text-[#0D0E11]'
-                  : 'bg-black/70 border-[#525866] text-transparent hover:border-[#E5E7EB]'
+                  ? 'bg-amber-500 border-amber-500 text-zinc-950'
+                  : 'bg-zinc-950/75 border-zinc-600 text-transparent hover:border-zinc-300'
               }`}
             >
               <Check className="w-4 h-4 stroke-[3]" />
@@ -106,26 +108,26 @@ export function GalleryCard({
         {(item.status === 'queued' || item.status === 'generating') && (
           <div className="w-full h-full flex flex-col items-center justify-center p-4 text-center">
             {item.status === 'generating' ? (
-              <Loader2 className="w-6 h-6 text-[#E5A93B] animate-spin mb-2" />
+              <Loader2 className="w-6 h-6 text-amber-400 animate-spin mb-2" />
             ) : (
-              <div className="w-6 h-6 rounded-full border border-[#2F3441] mb-2" />
+              <div className="w-6 h-6 rounded-full border border-zinc-700 mb-2" />
             )}
-            <span className="text-xs font-medium text-[#D5D9E2]">
+            <span className="text-xs font-medium text-zinc-200">
               {item.status === 'generating' ? 'Generating frame...' : 'Queued'}
             </span>
-            <span className="text-[11px] text-[#7D8494] mt-1 line-clamp-2">
+            <span className="text-[11px] text-zinc-500 mt-1 line-clamp-2">
               {item.promptTitle}
             </span>
           </div>
         )}
 
         {item.status === 'error' && (
-          <div className="w-full h-full p-4 flex flex-col items-center justify-center text-center bg-[#181215]">
-            <AlertTriangle className="w-5 h-5 text-[#F87171] mb-2 shrink-0" />
-            <p className="text-xs font-medium text-[#FCA5A5] mb-1">
+          <div className="w-full h-full p-4 flex flex-col items-center justify-center text-center bg-rose-950/20">
+            <AlertTriangle className="w-5 h-5 text-rose-400 mb-2 shrink-0" />
+            <p className="text-xs font-medium text-rose-200 mb-1">
               Slot Failed
             </p>
-            <p className="text-[11px] text-[#A89AA0] leading-snug line-clamp-4 mb-3">
+            <p className="text-[11px] text-zinc-400 leading-snug line-clamp-4 mb-3">
               {item.errorMessage || 'Image could not be generated.'}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-1.5">
@@ -133,7 +135,7 @@ export function GalleryCard({
                 type="button"
                 disabled={!hasFaceRef}
                 onClick={() => onRegenerate(item.id)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-medium bg-[#252934] text-[#F3F4F6] hover:bg-[#323746] disabled:opacity-40 cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-zinc-800 text-zinc-100 hover:bg-zinc-700 disabled:opacity-50 cursor-pointer"
               >
                 <RefreshCw className="w-3 h-3" />
                 <span>Retry (~{formatUsd(currentUnitCost)})</span>
@@ -142,7 +144,7 @@ export function GalleryCard({
                 type="button"
                 disabled={!hasFaceRef}
                 onClick={() => onSwapPrompt(item.id)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-medium bg-[#1C1F26] border border-[#323746] text-[#D5D9E2] hover:border-[#E5A93B] disabled:opacity-40 cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-zinc-950 border border-zinc-800 text-zinc-200 hover:border-amber-500/50 disabled:opacity-50 cursor-pointer"
               >
                 <Shuffle className="w-3 h-3" />
                 <span>Swap Prompt</span>
@@ -153,13 +155,12 @@ export function GalleryCard({
       </div>
 
       {/* Footer Metadata & Single-Card Regenerate */}
-      <div className="px-3 py-2.5 flex items-center justify-between gap-2 border-t border-[#20232C]">
+      <div className="px-2.5 py-2 flex items-center justify-between gap-2 border-t border-zinc-800/80">
         <div className="min-w-0 flex-1">
-          <div className="text-xs font-medium text-[#E5E7EB] truncate">
+          <div className="text-xs font-medium text-zinc-100 truncate">
             {item.promptTitle}
           </div>
-          {/* Quiet unboxed metadata with typographic separator */}
-          <div className="text-[11px] text-[#7D8494] flex items-center gap-1.5 truncate">
+          <div className="text-[10px] text-zinc-500 flex items-center gap-1.5 truncate mt-0.5">
             <span className="font-mono tabular-nums">{seqLabel}</span>
             <span aria-hidden="true">·</span>
             <span className="truncate">{item.bucketName}</span>
@@ -172,7 +173,7 @@ export function GalleryCard({
             disabled={!hasFaceRef}
             onClick={() => onRegenerate(item.id)}
             title={`Regenerate this frame (~${formatUsd(currentUnitCost)} estimated)`}
-            className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-mono tabular-nums text-[#A1A7B5] hover:text-[#F6D38B] hover:bg-[#1E212A] disabled:opacity-40 transition-colors shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-mono tabular-nums text-zinc-400 hover:text-amber-300 hover:bg-zinc-800 disabled:opacity-40 transition-colors shrink-0 cursor-pointer"
           >
             <RefreshCw className="w-3 h-3" />
             <span>{formatUsd(currentUnitCost)}</span>

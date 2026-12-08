@@ -38,30 +38,32 @@ export function CostEstimateBox({
   const canGenerate = hasFaceRef && plannedCount > 0 && !isGenerating;
 
   return (
-    <div className="p-4 bg-[#121419] border-t border-[#262932] space-y-3 shrink-0">
+    <div className="p-4 bg-zinc-900 border-t border-zinc-800/80 space-y-3 shrink-0">
       {/* Transparent Cost Math */}
-      <div className="p-3 rounded-lg bg-[#0D0E11] border border-[#262932] space-y-1.5">
-        <div className="flex items-center justify-between text-xs text-[#9CA3B2]">
+      <div className="p-3 rounded-lg bg-zinc-950 border border-zinc-800 space-y-1.5">
+        <div className="flex items-center justify-between text-xs text-zinc-400">
           <span className="truncate">
-            {model.name} · {settings.imageSize} ({getSizeMultiplierLabel(settings.modelId, settings.imageSize)})
+            {model.name} · {settings.imageSize} (
+            {getSizeMultiplierLabel(settings.modelId, settings.imageSize)})
           </span>
-          <span className="font-mono tabular-nums text-[#D5D9E2] shrink-0">
+          <span className="font-mono tabular-nums text-zinc-200 shrink-0">
             {formatUsd(unitCost)}/img
           </span>
         </div>
 
-        <div className="flex items-baseline justify-between gap-2 pt-1 border-t border-[#1F222B]">
-          <span className="text-xs font-mono tabular-nums text-[#A1A7B5]">
+        <div className="flex items-baseline justify-between gap-2 pt-1.5 border-t border-zinc-800/80">
+          <span className="text-xs font-mono tabular-nums text-zinc-400">
             {plannedCount} {plannedCount === 1 ? 'image' : 'images'} ×{' '}
             {formatUsd(unitCost)}
           </span>
-          <span className="text-sm font-semibold font-mono tabular-nums text-[#F6D38B]">
+          <span className="text-sm font-semibold font-mono tabular-nums text-amber-300">
             ~{formatUsd(estimatedTotalCost)} est.
           </span>
         </div>
 
-        <p className="text-[11px] text-[#6E7585] leading-snug">
-          Estimate based on configured model rates. Each image runs as an isolated API request.
+        <p className="text-[11px] text-zinc-500 leading-snug">
+          Estimate based on configured model rates. Each image runs as an
+          isolated API request.
         </p>
       </div>
 
@@ -70,7 +72,7 @@ export function CostEstimateBox({
         <button
           type="button"
           onClick={onCancel}
-          className="w-full py-2.5 px-4 rounded-lg text-xs font-semibold bg-[#2B1A1D] border border-[#7F2931] text-[#FCA5A5] hover:bg-[#3A2025] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+          className="w-full py-2 px-4 rounded-lg text-xs font-medium bg-rose-500/10 border border-rose-500/30 text-rose-200 hover:bg-rose-500/20 transition-colors inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
         >
           <Square className="w-3.5 h-3.5 fill-current" />
           <span>Cancel Remaining</span>
@@ -81,9 +83,9 @@ export function CostEstimateBox({
             type="button"
             disabled={!canGenerate}
             onClick={() => onGenerate(false)}
-            className="w-full py-2.5 px-4 rounded-lg text-sm font-semibold bg-[#E5A93B] text-[#0D0E11] hover:bg-[#F0B94D] disabled:opacity-40 disabled:cursor-not-allowed transition-colors inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+            className="w-full py-2.5 px-4 rounded-lg text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-zinc-950 disabled:opacity-50 disabled:cursor-not-allowed transition-colors inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
           >
-            <Play className="w-4 h-4 fill-current" />
+            <Play className="w-3.5 h-3.5 fill-current" />
             <span>
               {!hasFaceRef
                 ? modeMeta.missingRefCta
@@ -99,7 +101,7 @@ export function CostEstimateBox({
             <button
               type="button"
               onClick={() => onGenerate(true)}
-              className="w-full py-1.5 px-3 rounded-md text-xs font-medium bg-[#181B22] border border-[#2B2F3A] text-[#D5D9E2] hover:border-[#464D5E] transition-colors cursor-pointer"
+              className="w-full py-1.5 px-3 rounded-lg text-xs font-medium bg-zinc-950 border border-zinc-800 text-zinc-200 hover:border-zinc-700 transition-colors cursor-pointer"
             >
               Add {plannedCount} More to Current Gallery
             </button>

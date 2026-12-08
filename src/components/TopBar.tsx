@@ -22,47 +22,47 @@ export function TopBar({
   onExportZip,
 }: TopBarProps) {
   return (
-    <header className="h-14 px-5 bg-[#15171C] border-b border-[#262932] flex items-center justify-between gap-8 shrink-0">
-      {/* Zone 1: Single-line brand wordmark */}
-      <span className="font-display text-base font-semibold tracking-tight text-[#F3F4F6] whitespace-nowrap shrink-0">
+    <header className="relative z-30 flex items-center justify-between gap-3 sm:gap-6 px-3.5 sm:px-6 py-2 sm:py-2.5 bg-zinc-950 border-b border-zinc-800/80 shrink-0">
+      {/* Zone 1: Brand wordmark */}
+      <span className="inline-flex items-center gap-2 text-lg font-display font-bold tracking-tight text-zinc-100 whitespace-nowrap shrink-0">
         Couchy Companion
       </span>
 
-      {/* Zone 2: Concise workspace navigation actions */}
-      <nav className="flex items-center gap-6 text-sm text-[#A1A7B5]">
+      {/* Zone 2: Horizontal workspace nav links */}
+      <nav className="flex items-center gap-6 text-sm font-medium">
         <button
           type="button"
           onClick={onOpenSavedSets}
-          className="inline-flex items-center gap-2 hover:text-[#F3F4F6] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-1.5 py-1 border-b-2 border-transparent text-zinc-400 hover:text-zinc-200 hover:border-zinc-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
-          <FolderOpen className="w-4 h-4 text-[#8B92A2]" />
+          <FolderOpen className="w-4 h-4" />
           <span>Open</span>
         </button>
         <button
           type="button"
           onClick={onOpenLibrary}
-          className="inline-flex items-center gap-2 hover:text-[#F3F4F6] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-1.5 py-1 border-b-2 border-transparent text-zinc-400 hover:text-zinc-200 hover:border-zinc-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
-          <Library className="w-4 h-4 text-[#8B92A2]" />
+          <Library className="w-4 h-4" />
           <span>Prompt Library</span>
         </button>
         <button
           type="button"
           onClick={onResetSession}
-          className="inline-flex items-center gap-2 hover:text-[#F3F4F6] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-1.5 py-1 border-b-2 border-transparent text-zinc-400 hover:text-zinc-200 hover:border-zinc-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
-          <RotateCcw className="w-4 h-4 text-[#8B92A2]" />
+          <RotateCcw className="w-4 h-4" />
           <span>New Session</span>
         </button>
       </nav>
 
-      {/* Zone 3: Single primary export action */}
+      {/* Zone 3: Single primary export CTA */}
       <div className="shrink-0">
         <button
           type="button"
           onClick={onExportZip}
           disabled={approvedCount === 0 || isExporting}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-md text-xs font-semibold bg-[#E5A93B] text-[#0D0E11] hover:bg-[#F0B94D] disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-zinc-950 disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Download className="w-3.5 h-3.5" />
           <span className="font-mono tabular-nums">

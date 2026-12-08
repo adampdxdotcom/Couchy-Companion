@@ -41,14 +41,14 @@ export function ModelSettingsPanel({
   const activeModel = getModelConfig(settings.modelId);
 
   return (
-    <section className="space-y-4 pt-5 border-t border-[#262932]">
-      <h2 className="text-sm font-semibold text-[#F3F4F6]">
+    <section className="space-y-4 pt-4 border-t border-zinc-800/80">
+      <h2 className="text-xs font-display font-semibold text-zinc-100">
         2. Model & Output
       </h2>
 
       {/* Model Selector */}
       <div className="space-y-1.5">
-        <label className="text-xs font-medium text-[#A1A7B5]">
+        <label className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
           Nano Banana Model
         </label>
         <div className="space-y-1.5">
@@ -63,23 +63,23 @@ export function ModelSettingsPanel({
                 }
                 className={`w-full text-left px-3 py-2.5 rounded-lg border transition-colors cursor-pointer ${
                   active
-                    ? 'border-[#E5A93B]/80 bg-[#E5A93B]/10'
-                    : 'border-[#262932] bg-[#0D0E11]/60 hover:border-[#3A404F]'
+                    ? 'border-amber-500/50 bg-amber-500/10'
+                    : 'border-zinc-800 bg-zinc-950/70 hover:border-zinc-700'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span
                     className={`text-xs font-semibold ${
-                      active ? 'text-[#F6D38B]' : 'text-[#E5E7EB]'
+                      active ? 'text-amber-200' : 'text-zinc-100'
                     }`}
                   >
                     {model.name}
                   </span>
-                  <span className="text-[11px] font-mono tabular-nums text-[#A1A7B5]">
+                  <span className="text-[11px] font-mono tabular-nums text-zinc-400">
                     {formatUsd(model.pricePerImage['1K'])} / 1K
                   </span>
                 </div>
-                <p className="text-[11px] text-[#7D8494] mt-0.5 leading-snug">
+                <p className="text-[11px] text-zinc-500 mt-0.5 leading-snug">
                   {model.description}
                 </p>
               </button>
@@ -91,12 +91,14 @@ export function ModelSettingsPanel({
       {/* Output Size Selector */}
       <div className="space-y-1.5">
         <div className="flex items-baseline justify-between gap-2">
-          <span className="text-xs font-medium text-[#A1A7B5]">Output Size</span>
-          <span className="text-[11px] font-mono tabular-nums text-[#7D8494]">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+            Output Size
+          </span>
+          <span className="text-[11px] font-mono tabular-nums text-zinc-500">
             {getSizeMultiplierLabel(settings.modelId, settings.imageSize)}
           </span>
         </div>
-        <div className="grid grid-cols-3 gap-1.5 p-1 rounded-lg bg-[#0D0E11] border border-[#262932]">
+        <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-zinc-950 border border-zinc-800">
           {OUTPUT_SIZE_OPTIONS.map((opt) => {
             const supported = activeModel.supportedSizes.includes(opt.value);
             const active = settings.imageSize === opt.value;
@@ -109,16 +111,16 @@ export function ModelSettingsPanel({
                 onClick={() => onChange({ imageSize: opt.value })}
                 className={`py-1.5 px-2 rounded-md text-center transition-colors ${
                   active
-                    ? 'bg-[#252934] text-[#F3F4F6] border border-[#3C4253]'
+                    ? 'bg-zinc-800 text-zinc-100'
                     : supported
-                      ? 'text-[#9CA3B2] hover:text-[#E5E7EB] cursor-pointer'
-                      : 'text-[#4D5361] cursor-not-allowed'
+                      ? 'text-zinc-400 hover:text-zinc-200 cursor-pointer'
+                      : 'text-zinc-600 cursor-not-allowed'
                 }`}
               >
                 <div className="text-xs font-semibold font-mono tabular-nums">
                   {opt.label}
                 </div>
-                <div className="text-[10px] font-mono tabular-nums text-[#7D8494]">
+                <div className="text-[10px] font-mono tabular-nums text-zinc-500">
                   {supported ? formatUsd(rate) : 'N/A'}
                 </div>
               </button>
@@ -126,7 +128,7 @@ export function ModelSettingsPanel({
           })}
         </div>
         {activeModel.supportedSizes.length === 1 && (
-          <p className="text-[11px] text-[#7D8494]">
+          <p className="text-[11px] text-zinc-500">
             Switch to Nano Banana 2.1 or Pro to unlock 2K and 4K sizes.
           </p>
         )}
@@ -135,10 +137,12 @@ export function ModelSettingsPanel({
       {/* Aspect Ratio */}
       <div className="space-y-1.5">
         <div className="flex items-baseline justify-between">
-          <span className="text-xs font-medium text-[#A1A7B5]">Aspect Ratio</span>
-          <span className="text-[11px] text-[#7D8494]">1:1 standard for LoRA</span>
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+            Aspect Ratio
+          </span>
+          <span className="text-[11px] text-zinc-500">1:1 standard for LoRA</span>
         </div>
-        <div className="grid grid-cols-5 gap-1 p-1 rounded-lg bg-[#0D0E11] border border-[#262932]">
+        <div className="grid grid-cols-5 gap-1 p-1 rounded-lg bg-zinc-950 border border-zinc-800">
           {ASPECT_RATIO_OPTIONS.map((opt) => {
             const active = settings.aspectRatio === opt.value;
             return (
@@ -148,8 +152,8 @@ export function ModelSettingsPanel({
                 onClick={() => onChange({ aspectRatio: opt.value })}
                 className={`py-1.5 rounded-md text-xs font-mono tabular-nums transition-colors cursor-pointer whitespace-nowrap ${
                   active
-                    ? 'bg-[#252934] text-[#F3F4F6] font-medium'
-                    : 'text-[#8B92A2] hover:text-[#E5E7EB]'
+                    ? 'bg-zinc-800 text-zinc-100 font-medium'
+                    : 'text-zinc-400 hover:text-zinc-200'
                 }`}
               >
                 {opt.label}
@@ -160,31 +164,31 @@ export function ModelSettingsPanel({
       </div>
 
       {/* Global Modifiers */}
-      <div className="space-y-3 pt-2">
+      <div className="space-y-3 pt-1">
         {settings.datasetMode === 'object' ? (
           <div className="space-y-1.5">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-xs font-medium text-[#A1A7B5]">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
                 Object Descriptor
               </span>
-              <span className="text-[11px] text-[#7D8494]">Optional</span>
+              <span className="text-[11px] text-zinc-500">Optional</span>
             </div>
             <input
               type="text"
               value={settings.customSubject}
               onChange={(e) => onChange({ customSubject: e.target.value })}
               placeholder="e.g., vintage brass compass, leather satchel"
-              className="w-full px-3 py-1.5 text-xs rounded-md bg-[#0D0E11] border border-[#2B2F3A] text-[#F3F4F6] placeholder-[#636A79] focus:outline-none focus:border-[#E5A93B]"
+              className="w-full px-2.5 py-1.5 text-xs rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-amber-500/60"
             />
           </div>
         ) : (
           <>
             {/* Subject / Wearer */}
             <div className="space-y-1.5">
-              <span className="text-xs font-medium text-[#A1A7B5]">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
                 {settings.datasetMode === 'outfit' ? 'Wearer' : 'Subject'}
               </span>
-              <div className="grid grid-cols-4 gap-1 p-1 rounded-lg bg-[#0D0E11] border border-[#262932]">
+              <div className="grid grid-cols-4 gap-1 p-1 rounded-lg bg-zinc-950 border border-zinc-800">
                 {SUBJECT_OPTIONS.map((opt) => {
                   const active = settings.subjectMode === opt.value;
                   return (
@@ -194,8 +198,8 @@ export function ModelSettingsPanel({
                       onClick={() => onChange({ subjectMode: opt.value })}
                       className={`py-1.5 px-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                         active
-                          ? 'bg-[#252934] text-[#F3F4F6]'
-                          : 'text-[#8B92A2] hover:text-[#E5E7EB]'
+                          ? 'bg-zinc-800 text-zinc-100'
+                          : 'text-zinc-400 hover:text-zinc-200'
                       }`}
                     >
                       {opt.label}
@@ -213,7 +217,7 @@ export function ModelSettingsPanel({
                       ? 'e.g., athletic adult model, tall editorial model'
                       : 'e.g., elf ranger, silver-haired detective'
                   }
-                  className="w-full px-3 py-1.5 text-xs rounded-md bg-[#0D0E11] border border-[#2B2F3A] text-[#F3F4F6] placeholder-[#636A79] focus:outline-none focus:border-[#E5A93B]"
+                  className="w-full px-2.5 py-1.5 text-xs rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-amber-500/60"
                 />
               )}
             </div>
@@ -221,21 +225,21 @@ export function ModelSettingsPanel({
             {settings.datasetMode === 'outfit' && (
               <div className="space-y-1.5">
                 <div className="flex items-baseline justify-between gap-2">
-                  <span className="text-xs font-medium text-[#A1A7B5]">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
                     Wearer Identity
                   </span>
-                  <span className="text-[11px] text-[#7D8494]">
+                  <span className="text-[11px] text-zinc-500">
                     Anti-overfitting
                   </span>
                 </div>
-                <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-[#0D0E11] border border-[#262932]">
+                <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-zinc-950 border border-zinc-800">
                   <button
                     type="button"
                     onClick={() => onChange({ outfitKeepSameModel: false })}
                     className={`py-1.5 px-2 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                       !settings.outfitKeepSameModel
-                        ? 'bg-[#252934] text-[#F3F4F6]'
-                        : 'text-[#8B92A2] hover:text-[#E5E7EB]'
+                        ? 'bg-zinc-800 text-zinc-100'
+                        : 'text-zinc-400 hover:text-zinc-200'
                     }`}
                   >
                     Vary Models
@@ -245,8 +249,8 @@ export function ModelSettingsPanel({
                     onClick={() => onChange({ outfitKeepSameModel: true })}
                     className={`py-1.5 px-2 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                       settings.outfitKeepSameModel
-                        ? 'bg-[#252934] text-[#F3F4F6]'
-                        : 'text-[#8B92A2] hover:text-[#E5E7EB]'
+                        ? 'bg-zinc-800 text-zinc-100'
+                        : 'text-zinc-400 hover:text-zinc-200'
                     }`}
                   >
                     Keep Ref Model
@@ -259,8 +263,10 @@ export function ModelSettingsPanel({
 
         {/* Style */}
         <div className="space-y-1.5">
-          <span className="text-xs font-medium text-[#A1A7B5]">Style</span>
-          <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-[#0D0E11] border border-[#262932]">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+            Style
+          </span>
+          <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-zinc-950 border border-zinc-800">
             {STYLE_OPTIONS.map((opt) => {
               const active = settings.styleMode === opt.value;
               return (
@@ -270,8 +276,8 @@ export function ModelSettingsPanel({
                   onClick={() => onChange({ styleMode: opt.value })}
                   className={`py-1.5 px-2 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                     active
-                      ? 'bg-[#252934] text-[#F3F4F6]'
-                      : 'text-[#8B92A2] hover:text-[#E5E7EB]'
+                      ? 'bg-zinc-800 text-zinc-100'
+                      : 'text-zinc-400 hover:text-zinc-200'
                   }`}
                 >
                   {opt.label}
@@ -283,15 +289,17 @@ export function ModelSettingsPanel({
 
         {/* Background Override */}
         <div className="space-y-1.5">
-          <span className="text-xs font-medium text-[#A1A7B5]">Background</span>
-          <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-[#0D0E11] border border-[#262932]">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+            Background
+          </span>
+          <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-zinc-950 border border-zinc-800">
             <button
               type="button"
               onClick={() => onChange({ forceNeutralBackground: false })}
               className={`py-1.5 px-2 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 !settings.forceNeutralBackground
-                  ? 'bg-[#252934] text-[#F3F4F6]'
-                  : 'text-[#8B92A2] hover:text-[#E5E7EB]'
+                  ? 'bg-zinc-800 text-zinc-100'
+                  : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
               Keep Prompt BG
@@ -301,8 +309,8 @@ export function ModelSettingsPanel({
               onClick={() => onChange({ forceNeutralBackground: true })}
               className={`py-1.5 px-2 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 settings.forceNeutralBackground
-                  ? 'bg-[#252934] text-[#F3F4F6]'
-                  : 'text-[#8B92A2] hover:text-[#E5E7EB]'
+                  ? 'bg-zinc-800 text-zinc-100'
+                  : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
               Neutral Studio BG

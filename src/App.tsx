@@ -239,7 +239,7 @@ export default function App() {
     studio.gallery.some((item) => item.status === 'done');
 
   return (
-    <div className="min-h-screen lg:h-screen bg-[#0D0E11] text-[#EDEEF2] flex flex-col lg:overflow-hidden">
+    <div className="min-h-screen lg:h-screen bg-zinc-950 text-zinc-100 flex flex-col lg:overflow-hidden">
       <TopBar
         approvedCount={approvedCount}
         isExporting={isExporting}
@@ -258,7 +258,7 @@ export default function App() {
       {/* Main Split Darkroom Workspace */}
       <div className="flex-1 flex flex-col lg:flex-row min-h-0">
         {/* Left Setup Rail */}
-        <aside className="w-full lg:w-[380px] xl:w-[400px] bg-[#15171C] border-b lg:border-b-0 lg:border-r border-[#262932] flex flex-col shrink-0 lg:min-h-0">
+        <aside className="w-full lg:w-[360px] xl:w-[388px] bg-zinc-900 border-b lg:border-b-0 lg:border-r border-zinc-800/80 flex flex-col shrink-0 lg:min-h-0">
           <div className="flex-1 overflow-y-auto p-5 space-y-5">
             <DatasetModeSwitcher
               mode={studio.settings.datasetMode}
@@ -308,7 +308,7 @@ export default function App() {
         </aside>
 
         {/* Right Live Preview Gallery & Export Bar */}
-        <main className="flex-1 flex flex-col min-w-0 min-h-0 bg-[#0D0E11]">
+        <main className="flex-1 flex flex-col min-w-0 min-h-0 bg-zinc-950">
           <GalleryToolbar
             gallery={studio.gallery}
             buckets={studio.buckets}
@@ -332,35 +332,35 @@ export default function App() {
             onExportFizgig={handleExportFizgigClick}
           />
 
-          <div className="flex-1 overflow-y-auto p-6">
+          <div className="flex-1 overflow-y-auto p-5">
             {studio.gallery.length === 0 ? (
               <div className="h-full min-h-[420px] flex items-center justify-center">
                 <div className="max-w-lg w-full text-center space-y-6">
                   <div className="space-y-2">
-                    <h1 className="text-xl font-semibold tracking-tight text-[#F3F4F6] text-balance">
+                    <h1 className="text-lg font-display font-semibold tracking-tight text-zinc-100 text-balance">
                       {modeMeta.emptyHeading}
                     </h1>
-                    <p className="text-sm text-[#8B92A2] leading-relaxed">
+                    <p className="text-xs text-zinc-400 leading-relaxed">
                       {modeMeta.emptySubtitle}
                     </p>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left">
-                    <div className="p-4 rounded-lg bg-[#15171C] border border-[#262932] space-y-1.5">
-                      <Camera className="w-4 h-4 text-[#E5A93B]" />
-                      <div className="text-xs font-semibold text-[#E5E7EB]">
+                    <div className="p-4 rounded-xl bg-zinc-900 border border-zinc-800 space-y-1.5">
+                      <Camera className="w-4 h-4 text-amber-400" />
+                      <div className="text-xs font-display font-semibold text-zinc-100">
                         1. Anchor Reference
                       </div>
-                      <p className="text-[11px] text-[#7D8494] leading-relaxed">
+                      <p className="text-[11px] text-zinc-400 leading-relaxed">
                         {modeMeta.anchorCardDesc}
                       </p>
                     </div>
-                    <div className="p-4 rounded-lg bg-[#15171C] border border-[#262932] space-y-1.5">
-                      <Layers className="w-4 h-4 text-[#E5A93B]" />
-                      <div className="text-xs font-semibold text-[#E5E7EB]">
+                    <div className="p-4 rounded-xl bg-zinc-900 border border-zinc-800 space-y-1.5">
+                      <Layers className="w-4 h-4 text-amber-400" />
+                      <div className="text-xs font-display font-semibold text-zinc-100">
                         2. Balanced Buckets
                       </div>
-                      <p className="text-[11px] text-[#7D8494] leading-relaxed">
+                      <p className="text-[11px] text-zinc-400 leading-relaxed">
                         {studio.buckets.reduce(
                           (sum, b) => sum + b.prompts.length,
                           0
@@ -369,12 +369,12 @@ export default function App() {
                         {modeMeta.label.toLowerCase()} buckets.
                       </p>
                     </div>
-                    <div className="p-4 rounded-lg bg-[#15171C] border border-[#262932] space-y-1.5">
-                      <PackageCheck className="w-4 h-4 text-[#E5A93B]" />
-                      <div className="text-xs font-semibold text-[#E5E7EB]">
+                    <div className="p-4 rounded-xl bg-zinc-900 border border-zinc-800 space-y-1.5">
+                      <PackageCheck className="w-4 h-4 text-amber-400" />
+                      <div className="text-xs font-display font-semibold text-zinc-100">
                         3. LoRA-Ready ZIP
                       </div>
-                      <p className="text-[11px] text-[#7D8494] leading-relaxed">
+                      <p className="text-[11px] text-zinc-400 leading-relaxed">
                         Approve keepers, edit captions or trigger words, and
                         export numbered PNG + TXT pairs.
                       </p>
@@ -468,13 +468,13 @@ export default function App() {
 
       {/* Custom In-App Session Reset Confirmation (avoids window.confirm) */}
       {confirmResetOpen && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="w-full max-w-sm bg-[#15171C] border border-[#2B2F3A] rounded-xl p-5 space-y-4">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-sm bg-zinc-950/98 backdrop-blur-2xl border border-zinc-800 rounded-2xl shadow-2xl p-5 space-y-4">
             <div className="space-y-1">
-              <h3 className="text-sm font-semibold text-[#F3F4F6]">
+              <h3 className="text-sm font-display font-semibold text-zinc-100">
                 Start a new session?
               </h3>
-              <p className="text-xs text-[#9CA3B2] leading-relaxed">
+              <p className="text-xs text-zinc-400 leading-relaxed">
                 This clears your uploaded reference photos and current gallery
                 images. Your custom prompt library and model settings will stay
                 saved.
@@ -484,14 +484,14 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setConfirmResetOpen(false)}
-                className="px-3 py-1.5 rounded-md text-xs font-medium bg-[#1C1F26] border border-[#2D313D] text-[#D5D9E2] hover:border-[#495062] cursor-pointer"
+                className="px-3 py-1.5 rounded-lg text-xs font-medium bg-zinc-900 border border-zinc-800 text-zinc-200 hover:border-zinc-700 cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={() => void handleConfirmReset()}
-                className="px-3 py-1.5 rounded-md text-xs font-semibold bg-[#DC2626] text-white hover:bg-[#EF4444] cursor-pointer"
+                className="px-3 py-1.5 rounded-lg text-xs font-medium bg-rose-500/15 border border-rose-500/40 text-rose-200 hover:bg-rose-500/25 cursor-pointer"
               >
                 Clear Session
               </button>
@@ -504,10 +504,10 @@ export default function App() {
       {toast && (
         <div
           role="status"
-          className={`fixed bottom-5 right-5 z-50 max-w-md px-4 py-2.5 rounded-lg border text-xs font-medium shadow-lg flex items-center gap-3 ${
+          className={`fixed bottom-5 right-5 z-50 max-w-md px-4 py-2.5 rounded-xl border text-xs font-medium shadow-2xl backdrop-blur-xl flex items-center gap-3 ${
             toast.type === 'ok'
-              ? 'bg-[#15241C] border-[#26543A] text-[#86EFAC]'
-              : 'bg-[#281619] border-[#6E272E] text-[#FCA5A5]'
+              ? 'bg-emerald-950/90 border-emerald-500/40 text-emerald-200'
+              : 'bg-rose-950/90 border-rose-500/40 text-rose-200'
           }`}
         >
           <span className="leading-snug">{toast.text}</span>
