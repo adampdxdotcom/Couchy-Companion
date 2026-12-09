@@ -13,6 +13,7 @@ import {
   type FizgigExportInput,
 } from './server/fizgigExport.ts';
 import {
+  SetExistsError,
   ensureSetsDir,
   isSetsDirWritable,
   listSavedSets,
@@ -169,6 +170,14 @@ async function startServer() {
       );
       return res.status(201).json(saved);
     } catch (err) {
+      if (err instanceof SetExistsError) {
+        return res.status(409).json({
+          error: err.message,
+          code: err.code,
+          slug: err.slug,
+          suggestedSlug: err.suggestedSlug,
+        });
+      }
       const message =
         err instanceof Error ? err.message : 'Failed to save set to disk.';
       console.error('[sets] POST /api/sets failed:', err);

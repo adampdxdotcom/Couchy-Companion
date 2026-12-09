@@ -1,4 +1,5 @@
 import {
+  AlertTriangle,
   Check,
   CheckSquare,
   FileText,
@@ -24,6 +25,7 @@ interface GalleryToolbarProps {
   isSavingLocal: boolean;
   isExportingFizgig: boolean;
   activeSetSlug: string | null;
+  triggerConflictSlug: string | null;
   autoSaveStatus: 'idle' | 'saving' | 'saved' | 'error';
   autoSaveError: string | null;
   exportSettings: ExportSettings;
@@ -53,6 +55,7 @@ export function GalleryToolbar({
   isSavingLocal,
   isExportingFizgig,
   activeSetSlug,
+  triggerConflictSlug,
   autoSaveStatus,
   autoSaveError,
   exportSettings,
@@ -135,8 +138,22 @@ export function GalleryToolbar({
                 onExportSettingsChange({ triggerWord: e.target.value })
               }
               placeholder="e.g., ohwx woman"
-              className="w-40 px-2.5 py-1.5 text-xs font-mono rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-amber-500/60"
+              className={`w-40 px-2.5 py-1.5 text-xs font-mono rounded-lg bg-zinc-950 border text-zinc-100 placeholder:text-zinc-500 focus:outline-none transition-colors ${
+                triggerConflictSlug
+                  ? 'border-amber-500/70 focus:border-amber-400'
+                  : 'border-zinc-800 focus:border-amber-500/60'
+              }`}
             />
+            {triggerConflictSlug && (
+              <span
+                role="alert"
+                title={`A saved dataset already exists at data/sets/${triggerConflictSlug}/. Auto-save will use a separate draft folder, and Save Local will warn before overwriting.`}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-amber-500/10 border border-amber-500/40 text-[11px] text-amber-200 whitespace-nowrap"
+              >
+                <AlertTriangle className="w-3 h-3 text-amber-400 shrink-0" />
+                <span>Folder exists</span>
+              </span>
+            )}
           </div>
 
           {/* Captions Toggle */}

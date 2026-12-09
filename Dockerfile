@@ -18,6 +18,7 @@ ENV NODE_ENV=production \
     PORT=3000 \
     UPLOAD_DIR=/data/uploads \
     SETS_DIR=/data/sets \
+    BATCHES_DIR=/data/batches \
     FIZGIG_EXPORT_DIR=/data/fizgig_training
 
 COPY package*.json ./
@@ -26,9 +27,9 @@ RUN if [ -f package-lock.json ]; then npm ci --omit=dev; else npm install --omit
 
 COPY --from=builder /app/dist ./dist
 
-# Prepare host-mounted upload, saved-set, and Fizgig training directories owned by 1000:1000
-RUN mkdir -p /data/uploads /data/sets /data/fizgig_training && \
-    chown -R 1000:1000 /app /data/uploads /data/sets /data/fizgig_training
+# Prepare empty runtime mount points owned by 1000:1000 (avoid chown -R /app so node_modules is not copied up)
+RUN mkdir -p /data/uploads /data/sets /data/batches /data/fizgig_training && \
+    chown 1000:1000 /data /data/uploads /data/sets /data/batches /data/fizgig_training
 
 USER 1000:1000
 

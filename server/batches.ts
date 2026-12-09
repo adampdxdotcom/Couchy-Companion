@@ -25,7 +25,11 @@ import {
   type StoredBatchJob,
   type StoredBatchRefMeta,
 } from './batchStore.ts';
-import { saveSetToDisk } from './sets.ts';
+import {
+  findAvailableSetSlug,
+  sanitizeSetSlug,
+  saveSetToDisk,
+} from './sets.ts';
 import { saveUploadedImage } from './uploads.ts';
 
 const ACTIVE_STATES = new Set<BatchJobState>([
@@ -605,11 +609,16 @@ export async function importBatchResults(
   const pad = (n: number) => String(n).padStart(2, '0');
   const nowDate = new Date();
   const draftStamp = `${nowDate.getFullYear()}${pad(nowDate.getMonth() + 1)}${pad(nowDate.getDate())}-${pad(nowDate.getHours())}${pad(nowDate.getMinutes())}${pad(nowDate.getSeconds())}`;
-  const targetSetName =
+  const rawSetName =
     options.setName?.trim() ||
     refreshed.triggerWord ||
     refreshed.savedSetSlug ||
     `untitled-${draftStamp}`;
+  const candidateSlug = sanitizeSetSlug(rawSetName) || `untitled-${draftStamp}`;
+  const targetSetName =
+    refreshed.savedSetSlug && candidateSlug === refreshed.savedSetSlug
+      ? candidateSlug
+      : await findAvailableSetSlug(candidateSlug);
 
   let savedSetInfo:
     | { slug: string; savedCount: number; relativePath: string }
@@ -632,6 +641,7 @@ export async function importBatchResults(
     const saved = await saveSetToDisk({
       setName: targetSetName,
       triggerWord: refreshed.triggerWord || '',
+      allowOverwrite: targetSetName === refreshed.savedSetSlug,
       settings: refreshed.settings,
       exportSettings: {
         ...refreshed.exportSettings,

@@ -55,10 +55,24 @@ export interface SaveLocalSetResult {
   bodyRef: { setRef: { slug: string; fileName: string }; dataUrl: string } | null;
 }
 
+export class SetExistsClientError extends Error {
+  readonly code = 'SET_EXISTS';
+  readonly slug: string;
+  readonly suggestedSlug: string;
+
+  constructor(slug: string, suggestedSlug: string, message?: string) {
+    super(message || `A saved set folder named "${slug}" already exists.`);
+    this.name = 'SetExistsClientError';
+    this.slug = slug;
+    this.suggestedSlug = suggestedSlug;
+  }
+}
+
 export async function saveLocalSet(params: {
   setName: string;
   triggerWord: string;
   previousDraftSlug?: string | null;
+  allowOverwrite?: boolean;
   settings: GenerationSettings;
   exportSettings: ExportSettings;
   faceRef: ReferenceImage | null;
@@ -77,6 +91,7 @@ export async function saveLocalSet(params: {
       setName: params.setName,
       triggerWord: params.triggerWord,
       previousDraftSlug: params.previousDraftSlug || undefined,
+      allowOverwrite: params.allowOverwrite,
       settings: params.settings,
       exportSettings: params.exportSettings,
       faceRef: compactRefForSave(params.faceRef),
@@ -88,7 +103,17 @@ export async function saveLocalSet(params: {
 
   const data = (await res.json().catch(() => ({}))) as Partial<SaveLocalSetResult> & {
     error?: string;
+    code?: string;
+    suggestedSlug?: string;
   };
+
+  if (res.status === 409 && data.code === 'SET_EXISTS' && data.slug) {
+    throw new SetExistsClientError(
+      data.slug,
+      data.suggestedSlug || `${data.slug}-2`,
+      data.error
+    );
+  }
 
   if (!res.ok || !data.slug) {
     throw new Error(

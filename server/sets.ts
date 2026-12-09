@@ -61,6 +61,7 @@ export interface SaveSetInput {
   setName: string;
   triggerWord: string;
   previousDraftSlug?: string;
+  allowOverwrite?: boolean;
   failedPromptIds?: string[];
   settings: Record<string, unknown>;
   exportSettings: Record<string, unknown>;
@@ -131,6 +132,45 @@ export function sanitizeSetSlug(raw: string): string {
     .replace(/[^a-z0-9_-]+/g, '-')
     .replace(/^[-_]+|[-_]+$/g, '')
     .slice(0, 64);
+}
+
+export class SetExistsError extends Error {
+  readonly code = 'SET_EXISTS';
+  readonly slug: string;
+  readonly suggestedSlug: string;
+
+  constructor(slug: string, suggestedSlug: string) {
+    super(`A saved set folder named "${slug}" already exists.`);
+    this.name = 'SetExistsError';
+    this.slug = slug;
+    this.suggestedSlug = suggestedSlug;
+  }
+}
+
+export async function setFolderExists(slug: string): Promise<boolean> {
+  if (!SAFE_SLUG_RE.test(slug)) return false;
+  const setDir = resolveConfinedPath(getSetsDir(), slug);
+  if (!setDir) return false;
+  try {
+    await fs.access(setDir);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Returns baseSlug if unused, otherwise baseSlug-2, baseSlug-3, etc.
+ */
+export async function findAvailableSetSlug(baseSlug: string): Promise<string> {
+  const clean = sanitizeSetSlug(baseSlug) || 'dataset';
+  if (!(await setFolderExists(clean))) return clean;
+  for (let i = 2; i < 1000; i++) {
+    const suffix = `-${i}`;
+    const candidate = `${clean.slice(0, 64 - suffix.length)}${suffix}`;
+    if (!(await setFolderExists(candidate))) return candidate;
+  }
+  return `${clean.slice(0, 50)}-${Date.now().toString(36)}`;
 }
 
 function resolveConfinedPath(baseDir: string, ...segments: string[]): string | null {
@@ -300,6 +340,11 @@ export async function saveSetToDisk(input: SaveSetInput): Promise<{
   const setsDir = await ensureSetsDir();
   const setDir = resolveConfinedPath(setsDir, slug);
   if (!setDir) throw new Error('Invalid set directory path.');
+
+  if (input.allowOverwrite === false && (await setFolderExists(slug))) {
+    const suggested = await findAvailableSetSlug(slug);
+    throw new SetExistsError(slug, suggested);
+  }
 
   const refsDir = path.join(setDir, 'references');
   const imagesDir = path.join(setDir, 'images');

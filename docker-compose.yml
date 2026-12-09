@@ -15,9 +15,11 @@ services:
       PORT: "3000"
       UPLOAD_DIR: /data/uploads
       SETS_DIR: /data/sets
+      BATCHES_DIR: /data/batches
       FIZGIG_EXPORT_DIR: /data/fizgig_training
       GEMINI_API_KEY: ${GEMINI_API_KEY}
     volumes:
       - ${HOST_UPLOADS_PATH:-/path/to/images/uploads}:/data/uploads
       - ${HOST_SETS_PATH:-/path/to/Couchy-Companion/data/sets}:/data/sets
+      - ${HOST_BATCHES_PATH:-/path/to/Couchy-Companion/data/batches}:/data/batches
       - ${FIZGIG_TRAIN_DIR:-/opt/baremetal/Fizgig/training_data}:/data/fizgig_training

@@ -9,6 +9,7 @@ import { GalleryToolbar } from './components/GalleryToolbar';
 import { LightboxModal } from './components/LightboxModal';
 import { ModelSettingsPanel } from './components/ModelSettingsPanel';
 import { OpenSetModal } from './components/OpenSetModal';
+import { OverwriteSetModal } from './components/OverwriteSetModal';
 import { PromptLibraryDrawer } from './components/PromptLibraryDrawer';
 import { ReferenceUploader } from './components/ReferenceUploader';
 import { SaveSetNameModal } from './components/SaveSetNameModal';
@@ -16,6 +17,7 @@ import { TopBar } from './components/TopBar';
 import { DATASET_MODE_META } from './config/datasetModes';
 import { formatUsd } from './config/models';
 import { getStarterBuckets } from './data/starterPrompts';
+import { sanitizeClientSlug } from './hooks/useAutoSaveSet';
 import { useDatasetStudio } from './hooks/useDatasetStudio';
 import {
   cancelBatchJob,
@@ -25,7 +27,13 @@ import {
   submitBatchJob,
 } from './lib/batchesClient';
 import { buildSamplingPlan, buildTrainingCaption } from './lib/captionBuilder';
-import { exportToFizgig, openLocalSet, saveLocalSet } from './lib/setsClient';
+import {
+  SetExistsClientError,
+  exportToFizgig,
+  listLocalSets,
+  openLocalSet,
+  saveLocalSet,
+} from './lib/setsClient';
 import { exportDatasetZip } from './lib/zipExporter';
 import type { BatchJobSummary } from './types/batches';
 import type { DatasetMode } from './types/dataset';
@@ -47,6 +55,14 @@ export default function App() {
   const [isLoadingSet, setIsLoadingSet] = useState(false);
   const [nameModalMode, setNameModalMode] = useState<'save' | 'fizgig' | null>(
     null
+  );
+  const [overwriteConflict, setOverwriteConflict] = useState<{
+    requestedTrigger: string;
+    existingSlug: string;
+    suggestedSlug: string;
+  } | null>(null);
+  const [existingSetSlugs, setExistingSetSlugs] = useState<Set<string>>(
+    () => new Set()
   );
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [batchesOpen, setBatchesOpen] = useState(false);
@@ -84,9 +100,33 @@ export default function App() {
     void refreshBatches(true);
   }, [refreshBatches]);
 
+  const refreshExistingSets = useCallback(async () => {
+    try {
+      const sets = await listLocalSets();
+      setExistingSetSlugs(new Set(sets.map((s) => s.slug)));
+    } catch {
+      // Non-fatal; server-side 409 check still enforces overwrite protection.
+    }
+  }, []);
+
   useEffect(() => {
     void refreshBatches(false);
-  }, [refreshBatches]);
+    void refreshExistingSets();
+  }, [refreshBatches, refreshExistingSets]);
+
+  // Keep existing folder list fresh whenever auto-save creates or updates a folder.
+  useEffect(() => {
+    if (studio.activeSetSlug) {
+      void refreshExistingSets();
+    }
+  }, [studio.activeSetSlug, refreshExistingSets]);
+
+  const triggerConflictSlug = useMemo(() => {
+    const slug = sanitizeClientSlug(studio.exportSettings.triggerWord);
+    if (!slug) return null;
+    if (slug === studio.activeSetSlug) return null;
+    return existingSetSlugs.has(slug) ? slug : null;
+  }, [studio.exportSettings.triggerWord, studio.activeSetSlug, existingSetSlugs]);
 
   const hasActiveBatches = useMemo(
     () =>
@@ -192,26 +232,37 @@ export default function App() {
     showToast('ok', 'Started a fresh session.');
   };
 
-  const executeSaveLocal = async (setName: string) => {
+  const executeSaveLocal = async (
+    folderName: string,
+    options?: { triggerWord?: string; allowOverwrite?: boolean }
+  ) => {
     try {
       setIsSavingLocal(true);
-      const trimmedName = setName.trim();
+      const trimmedFolder = folderName.trim();
+      const trimmedTrigger = (options?.triggerWord ?? trimmedFolder).trim();
       const nextExportSettings = {
         ...studio.exportSettings,
-        triggerWord: trimmedName,
+        triggerWord: trimmedTrigger,
       };
-      if (trimmedName && trimmedName !== studio.exportSettings.triggerWord) {
+      if (
+        trimmedTrigger &&
+        trimmedTrigger !== studio.exportSettings.triggerWord
+      ) {
         studio.setExportSettings(nextExportSettings);
       }
 
       const previousDraft = studio.activeSetSlug?.startsWith('untitled-')
         ? studio.activeSetSlug
         : undefined;
+      const targetSlug = sanitizeClientSlug(trimmedFolder);
+      const ownsTargetFolder =
+        Boolean(studio.activeSetSlug) && targetSlug === studio.activeSetSlug;
 
       const saved = await saveLocalSet({
-        setName: trimmedName,
-        triggerWord: trimmedName,
+        setName: trimmedFolder,
+        triggerWord: trimmedTrigger,
         previousDraftSlug: previousDraft,
+        allowOverwrite: Boolean(options?.allowOverwrite) || ownsTargetFolder,
         settings: studio.settings,
         exportSettings: nextExportSettings,
         faceRef: studio.faceRef,
@@ -222,6 +273,8 @@ export default function App() {
 
       studio.applySavedAssets(saved);
       setNameModalMode(null);
+      setOverwriteConflict(null);
+      void refreshExistingSets();
       showToast(
         'ok',
         previousDraft && previousDraft !== saved.slug
@@ -229,6 +282,16 @@ export default function App() {
           : `Saved ${saved.savedCount} ${saved.savedCount === 1 ? 'image' : 'images'} to ${saved.relativePath}/`
       );
     } catch (err) {
+      if (err instanceof SetExistsClientError) {
+        setNameModalMode(null);
+        setOverwriteConflict({
+          requestedTrigger: (options?.triggerWord ?? folderName).trim(),
+          existingSlug: err.slug,
+          suggestedSlug: err.suggestedSlug,
+        });
+        void refreshExistingSets();
+        return;
+      }
       showToast(
         'err',
         err instanceof Error ? err.message : 'Failed to save set to disk.'
@@ -482,7 +545,11 @@ export default function App() {
         }}
         onOpenLibrary={() => setLibraryOpen(true)}
         onResetSession={() => {
-          if (studio.gallery.length > 0 || studio.faceRef) {
+          if (
+            studio.gallery.length > 0 ||
+            studio.faceRef ||
+            studio.exportSettings.triggerWord.trim()
+          ) {
             setConfirmResetOpen(true);
           } else {
             void studio.resetSession();
@@ -556,6 +623,7 @@ export default function App() {
             isSavingLocal={isSavingLocal}
             isExportingFizgig={isExportingFizgig}
             activeSetSlug={studio.activeSetSlug}
+            triggerConflictSlug={triggerConflictSlug}
             autoSaveStatus={studio.autoSaveStatus}
             autoSaveError={studio.autoSaveError}
             exportSettings={studio.exportSettings}
@@ -712,6 +780,8 @@ export default function App() {
         open={nameModalMode !== null}
         mode={nameModalMode ?? 'save'}
         initialName={studio.exportSettings.triggerWord}
+        existingSetSlugs={existingSetSlugs}
+        activeSetSlug={studio.activeSetSlug}
         isBusy={nameModalMode === 'fizgig' ? isExportingFizgig : isSavingLocal}
         onClose={() => setNameModalMode(null)}
         onConfirm={(value) => {
@@ -720,6 +790,29 @@ export default function App() {
           } else {
             void executeSaveLocal(value);
           }
+        }}
+      />
+
+      {/* Overwrite Confirmation Modal when target data/sets/<slug>/ already exists */}
+      <OverwriteSetModal
+        open={overwriteConflict !== null}
+        existingSlug={overwriteConflict?.existingSlug ?? ''}
+        suggestedSlug={overwriteConflict?.suggestedSlug ?? ''}
+        isBusy={isSavingLocal}
+        onCancel={() => setOverwriteConflict(null)}
+        onSaveAsNew={(newSlug) => {
+          if (!overwriteConflict) return;
+          void executeSaveLocal(newSlug, {
+            triggerWord: overwriteConflict.requestedTrigger,
+            allowOverwrite: false,
+          });
+        }}
+        onConfirmOverwrite={() => {
+          if (!overwriteConflict) return;
+          void executeSaveLocal(overwriteConflict.existingSlug, {
+            triggerWord: overwriteConflict.requestedTrigger,
+            allowOverwrite: true,
+          });
         }}
       />
 
@@ -732,9 +825,9 @@ export default function App() {
                 Start a new session?
               </h3>
               <p className="text-xs text-zinc-400 leading-relaxed">
-                This clears your uploaded reference photos and current gallery
-                images. Your custom prompt library and model settings will stay
-                saved.
+                This clears your uploaded reference photos, trigger word, and
+                current gallery images. Your custom prompt library and model
+                settings will stay saved.
               </p>
             </div>
             <div className="flex items-center justify-end gap-2">

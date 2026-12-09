@@ -597,6 +597,7 @@ export function useDatasetStudio() {
     setFaceRef(null);
     setBodyRef(null);
     setActiveSetSlug(null);
+    setExportSettings((prev) => ({ ...prev, triggerWord: '' }));
     setGallery([]);
     setFailedPromptIds([]);
     await Promise.all([
@@ -611,6 +612,7 @@ export function useDatasetStudio() {
     setFaceRef,
     setBodyRef,
     setActiveSetSlug,
+    setExportSettings,
     setGallery,
     setFailedPromptIds,
   ]);

@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { saveLocalSet, type SaveLocalSetResult } from '../lib/setsClient';
+import {
+  SetExistsClientError,
+  saveLocalSet,
+  type SaveLocalSetResult,
+} from '../lib/setsClient';
 import type {
   ExportSettings,
   GalleryItem,
@@ -208,13 +212,13 @@ export function useAutoSaveSet({
     setAutoSaveError(null);
 
     try {
+      const ownsActiveFolder = Boolean(activeSlugRef.current);
       const targetSlug =
         activeSlugRef.current ||
         sanitizeClientSlug(snap.exportSettings.triggerWord) ||
         makeUntitledSlug();
 
-      const saved = await saveLocalSet({
-        setName: targetSlug,
+      const payload = {
         triggerWord: snap.exportSettings.triggerWord.trim(),
         settings: snap.settings,
         exportSettings: snap.exportSettings,
@@ -222,7 +226,28 @@ export function useAutoSaveSet({
         bodyRef: snap.bodyRef,
         gallery: snap.gallery,
         failedPromptIds: snap.failedPromptIds,
-      });
+      };
+
+      let saved: SaveLocalSetResult;
+      try {
+        saved = await saveLocalSet({
+          ...payload,
+          setName: targetSlug,
+          allowOverwrite: ownsActiveFolder,
+        });
+      } catch (err) {
+        // Never overwrite an unrelated existing folder during background auto-save:
+        // safely park new frames in an untitled draft folder instead.
+        if (!ownsActiveFolder && err instanceof SetExistsClientError) {
+          saved = await saveLocalSet({
+            ...payload,
+            setName: makeUntitledSlug(),
+            allowOverwrite: false,
+          });
+        } else {
+          throw err;
+        }
+      }
 
       // Compute expected post-swap signature so replacing base64 -> disk URL doesn't re-trigger.
       const swappedGallery = snap.gallery.map((item) =>

@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
-import { FolderOutput, HardDrive, X } from 'lucide-react';
+import { AlertTriangle, FolderOutput, HardDrive, X } from 'lucide-react';
 
 interface SaveSetNameModalProps {
   open: boolean;
   mode: 'save' | 'fizgig';
   initialName: string;
+  existingSetSlugs: Set<string>;
+  activeSetSlug: string | null;
   isBusy: boolean;
   onClose: () => void;
   onConfirm: (triggerWord: string) => void;
@@ -18,6 +20,8 @@ export function SaveSetNameModal({
   open,
   mode,
   initialName,
+  existingSetSlugs,
+  activeSetSlug,
   isBusy,
   onClose,
   onConfirm,
@@ -45,6 +49,12 @@ export function SaveSetNameModal({
         .replace(/[^a-z0-9_-]+/g, '-')
         .replace(/^[-_]+|[-_]+$/g, '')
         .slice(0, 64);
+
+  const hasFolderConflict =
+    !isFizgig &&
+    Boolean(slugPreview) &&
+    existingSetSlugs.has(slugPreview) &&
+    slugPreview !== activeSetSlug;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -86,13 +96,26 @@ export function SaveSetNameModal({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g., ohwx woman"
-            className="w-full px-3 py-2 text-xs font-mono rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-amber-500/60"
+            className={`w-full px-3 py-2 text-xs font-mono rounded-lg bg-zinc-900 border text-zinc-100 placeholder:text-zinc-500 focus:outline-none ${
+              hasFolderConflict
+                ? 'border-amber-500/70 focus:border-amber-400'
+                : 'border-zinc-800 focus:border-amber-500/60'
+            }`}
           />
           <div className="text-[11px] font-mono text-zinc-500 truncate">
             {isFizgig
               ? `training_data/${slugPreview || '<trigger_word>'}/`
               : `data/sets/${slugPreview || '<trigger-word>'}/`}
           </div>
+          {hasFolderConflict && (
+            <div className="flex items-start gap-1.5 p-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200 leading-snug">
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+              <span>
+                A saved set named <span className="font-mono">{slugPreview}</span>{' '}
+                already exists. Pick another name or confirm overwrite next.
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="flex items-center justify-end gap-2">
