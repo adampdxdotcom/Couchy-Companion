@@ -2,9 +2,11 @@ import {
   AlertTriangle,
   Check,
   Expand,
+  Eye,
   Loader2,
   RefreshCw,
   Shuffle,
+  X,
 } from 'lucide-react';
 import { formatUsd } from '../config/models';
 import type { AspectRatio, GalleryItem } from '../types/dataset';
@@ -17,6 +19,7 @@ interface GalleryCardProps {
   onOpenLightbox: (id: string) => void;
   onRegenerate: (id: string) => void;
   onSwapPrompt: (id: string) => void;
+  onDismissFailed: (id: string) => void;
 }
 
 function getAspectClass(ratio: AspectRatio): string {
@@ -46,6 +49,7 @@ export function GalleryCard({
   onOpenLightbox,
   onRegenerate,
   onSwapPrompt,
+  onDismissFailed,
 }: GalleryCardProps) {
   const aspectClass = getAspectClass(item.aspectRatio);
   const seqLabel = String(item.slotNumber).padStart(3, '0');
@@ -122,14 +126,44 @@ export function GalleryCard({
         )}
 
         {item.status === 'error' && (
-          <div className="w-full h-full p-4 flex flex-col items-center justify-center text-center bg-rose-950/20">
-            <AlertTriangle className="w-5 h-5 text-rose-400 mb-2 shrink-0" />
+          <div className="relative w-full h-full p-3.5 flex flex-col items-center justify-center text-center bg-rose-950/20">
+            <button
+              type="button"
+              onClick={() => onDismissFailed(item.id)}
+              title="Remove failed slot (prompt stays marked as failed)"
+              aria-label={`Remove failed slot ${item.promptTitle}`}
+              className="absolute top-2 right-2 p-1 rounded-md text-zinc-500 hover:text-zinc-200 hover:bg-zinc-900/80 transition-colors cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+
+            <AlertTriangle className="w-4 h-4 text-rose-400 mb-1.5 shrink-0" />
             <p className="text-xs font-medium text-rose-200 mb-1">
               Slot Failed
             </p>
-            <p className="text-[11px] text-zinc-400 leading-snug line-clamp-4 mb-3">
+            <p className="text-[11px] text-zinc-400 leading-snug line-clamp-2 mb-2">
               {item.errorMessage || 'Image could not be generated.'}
             </p>
+
+            {/* Clickable prompt preview opens Lightbox so user can inspect or edit the blocked prompt */}
+            <button
+              type="button"
+              onClick={() => onOpenLightbox(item.id)}
+              title="Inspect or edit this prompt"
+              className="w-full max-w-[260px] mb-2.5 px-2.5 py-1.5 rounded-md bg-zinc-950/75 border border-zinc-800/90 hover:border-amber-500/40 text-left transition-colors cursor-pointer group"
+            >
+              <div className="flex items-center justify-between gap-1 text-[10px] font-medium text-zinc-500 group-hover:text-amber-300 mb-0.5">
+                <span>Prompt</span>
+                <span className="inline-flex items-center gap-0.5">
+                  <Eye className="w-2.5 h-2.5" />
+                  <span>Inspect</span>
+                </span>
+              </div>
+              <p className="text-[10px] text-zinc-400 leading-snug line-clamp-2">
+                {item.promptText}
+              </p>
+            </button>
+
             <div className="flex flex-wrap items-center justify-center gap-1.5">
               <button
                 type="button"

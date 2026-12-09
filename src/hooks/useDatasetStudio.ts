@@ -10,6 +10,7 @@ import {
   buildTrainingCaption,
   findSwapPrompt,
   getPlannedImageCount,
+  planSwapsForFailedSlots,
 } from '../lib/captionBuilder';
 import {
   requestSingleImage,
@@ -56,6 +57,8 @@ export function useDatasetStudio() {
     setActiveSetSlug,
     gallery,
     setGallery,
+    failedPromptIds,
+    setFailedPromptIds,
   } = useStudioPersistence();
 
   const {
@@ -75,10 +78,12 @@ export function useDatasetStudio() {
     exportSettings,
     gallery,
     setGallery,
+    failedPromptIds,
   });
 
   const [isGeneratingBatch, setIsGeneratingBatch] = useState(false);
   const cancelBatchRef = useRef(false);
+  const isBulkRetryingRef = useRef(false);
   const activeControllersRef = useRef<Set<AbortController>>(new Set());
 
   const updateSettings = useCallback((patch: Partial<GenerationSettings>) => {
@@ -107,6 +112,40 @@ export function useDatasetStudio() {
   const estimatedTotalCost = plannedCount * unitCost;
   const estimatedBatchTotalCost = plannedCount * batchUnitCost;
 
+  // Record prompt IDs that failed generation so future swaps/appends never reuse them.
+  const recordFailedPromptIds = useCallback(
+    (ids: string[]) => {
+      const valid = ids.filter(Boolean);
+      if (valid.length === 0) return;
+      setFailedPromptIds((prev) => {
+        const next = new Set(prev);
+        let changed = false;
+        for (const id of valid) {
+          if (!next.has(id)) {
+            next.add(id);
+            changed = true;
+          }
+        }
+        return changed ? Array.from(next) : prev;
+      });
+    },
+    [setFailedPromptIds]
+  );
+
+  const getExcludedPromptIds = useCallback(
+    (extraIds: string[] = []) => {
+      const excluded = new Set<string>(failedPromptIds);
+      for (const item of gallery) {
+        if (item.promptId) excluded.add(item.promptId);
+      }
+      for (const id of extraIds) {
+        if (id) excluded.add(id);
+      }
+      return excluded;
+    },
+    [failedPromptIds, gallery]
+  );
+
   // Run one slot request and stream its completed image or error straight into gallery state.
   const runCardSlot = useCallback(
     async (
@@ -114,7 +153,8 @@ export function useDatasetStudio() {
       promptText: string,
       activeSettings: GenerationSettings,
       activeFace: ReferenceImage,
-      activeBody: ReferenceImage | null
+      activeBody: ReferenceImage | null,
+      promptId?: string
     ) => {
       const controller = new AbortController();
       activeControllersRef.current.add(controller);
@@ -164,6 +204,9 @@ export function useDatasetStudio() {
         );
       } catch (err) {
         const isAbort = err instanceof DOMException && err.name === 'AbortError';
+        if (!isAbort && promptId) {
+          recordFailedPromptIds([promptId]);
+        }
         const message = isAbort
           ? 'Cancelled before completion.'
           : err instanceof Error
@@ -185,15 +228,27 @@ export function useDatasetStudio() {
         activeControllersRef.current.delete(controller);
       }
     },
-    []
+    [recordFailedPromptIds, setGallery]
   );
 
   const generateDataset = useCallback(
-    async (appendToExisting = false) => {
-      if (!faceRef || isGeneratingBatch) return;
+    async (
+      appendToExisting = false
+    ): Promise<{ startedCount: number; exhausted: boolean }> => {
+      if (!faceRef || isGeneratingBatch) {
+        return { startedCount: 0, exhausted: false };
+      }
 
-      const plan = buildSamplingPlan(buckets, samplingMode, totalTargetCount);
-      if (plan.length === 0) return;
+      const excluded = appendToExisting ? getExcludedPromptIds() : undefined;
+      const plan = buildSamplingPlan(
+        buckets,
+        samplingMode,
+        totalTargetCount,
+        excluded
+      );
+      if (plan.length === 0) {
+        return { startedCount: 0, exhausted: appendToExisting };
+      }
 
       cancelBatchRef.current = false;
       setIsGeneratingBatch(true);
@@ -224,6 +279,7 @@ export function useDatasetStudio() {
       }));
 
       if (!appendToExisting) {
+        setFailedPromptIds([]);
         // Start a fresh draft folder if previous session was an untitled draft.
         setActiveSetSlug((prev) =>
           prev && prev.startsWith('untitled-') ? null : prev
@@ -236,23 +292,36 @@ export function useDatasetStudio() {
         newItems,
         MAX_CONCURRENCY,
         () => cancelBatchRef.current,
-        (slot) => runCardSlot(slot.id, slot.promptText, snapshot, faceRef, bodyRef)
+        (slot) =>
+          runCardSlot(
+            slot.id,
+            slot.promptText,
+            snapshot,
+            faceRef,
+            bodyRef,
+            slot.promptId
+          )
       );
 
       if (cancelBatchRef.current) {
         setGallery((prev) => prev.filter((item) => item.status !== 'queued'));
       }
       setIsGeneratingBatch(false);
+      return { startedCount: newItems.length, exhausted: false };
     },
     [
       faceRef,
       bodyRef,
       isGeneratingBatch,
+      getExcludedPromptIds,
       buckets,
       samplingMode,
       totalTargetCount,
       settings,
       gallery.length,
+      setFailedPromptIds,
+      setActiveSetSlug,
+      setGallery,
       runCardSlot,
     ]
   );
@@ -261,9 +330,23 @@ export function useDatasetStudio() {
     cancelBatchRef.current = true;
     activeControllersRef.current.forEach((ctrl) => ctrl.abort());
     activeControllersRef.current.clear();
-    setGallery((prev) => prev.filter((item) => item.status !== 'queued'));
+    if (isBulkRetryingRef.current) {
+      setGallery((prev) =>
+        prev.map((item) =>
+          item.status === 'queued'
+            ? {
+                ...item,
+                status: 'error',
+                errorMessage: 'Cancelled before completion.',
+              }
+            : item
+        )
+      );
+    } else {
+      setGallery((prev) => prev.filter((item) => item.status !== 'queued'));
+    }
     setIsGeneratingBatch(false);
-  }, []);
+  }, [setGallery]);
 
   const regenerateCard = useCallback(
     async (itemId: string, updatedPromptText?: string) => {
@@ -287,20 +370,30 @@ export function useDatasetStudio() {
             : item
         )
       );
-      await runCardSlot(itemId, finalPrompt, snapshot, faceRef, bodyRef);
+      await runCardSlot(
+        itemId,
+        finalPrompt,
+        snapshot,
+        faceRef,
+        bodyRef,
+        existing.promptId
+      );
     },
-    [faceRef, bodyRef, gallery, settings, runCardSlot]
+    [faceRef, bodyRef, gallery, settings, setGallery, runCardSlot]
   );
 
   const swapAndRetryCard = useCallback(
-    async (itemId: string) => {
-      if (!faceRef) return;
+    async (itemId: string): Promise<boolean> => {
+      if (!faceRef) return false;
       const existing = gallery.find((g) => g.id === itemId);
-      if (!existing) return;
+      if (!existing) return false;
 
-      const usedIds = new Set(gallery.map((g) => g.promptId));
-      const swapped = findSwapPrompt(buckets, existing.bucketId, usedIds);
-      if (!swapped) return;
+      if (existing.status === 'error') {
+        recordFailedPromptIds([existing.promptId]);
+      }
+      const excludedIds = getExcludedPromptIds([existing.promptId]);
+      const swapped = findSwapPrompt(buckets, existing.bucketId, excludedIds);
+      if (!swapped) return false;
 
       const snapshot: GenerationSettings = {
         ...settings,
@@ -326,9 +419,145 @@ export function useDatasetStudio() {
             : item
         )
       );
-      await runCardSlot(itemId, swapped.prompt.text, snapshot, faceRef, bodyRef);
+      await runCardSlot(
+        itemId,
+        swapped.prompt.text,
+        snapshot,
+        faceRef,
+        bodyRef,
+        swapped.prompt.id
+      );
+      return true;
     },
-    [faceRef, bodyRef, gallery, buckets, settings, runCardSlot]
+    [
+      faceRef,
+      bodyRef,
+      gallery,
+      buckets,
+      settings,
+      recordFailedPromptIds,
+      getExcludedPromptIds,
+      setGallery,
+      runCardSlot,
+    ]
+  );
+
+  // Swap every failed slot to a fresh unused prompt (never reusing used or failed IDs) and run them.
+  const swapAndRetryFailed = useCallback(async (): Promise<{
+    retriedCount: number;
+    exhaustedCount: number;
+  }> => {
+    if (!faceRef || isGeneratingBatch) {
+      return { retriedCount: 0, exhaustedCount: 0 };
+    }
+
+    const failedItems = gallery.filter((g) => g.status === 'error');
+    if (failedItems.length === 0) {
+      return { retriedCount: 0, exhaustedCount: 0 };
+    }
+
+    const currentFailedIds = failedItems.map((item) => item.promptId);
+    recordFailedPromptIds(currentFailedIds);
+
+    const excludedIds = getExcludedPromptIds(currentFailedIds);
+    const { assignments, exhaustedCount } = planSwapsForFailedSlots(
+      buckets,
+      failedItems.map((item) => ({ id: item.id, bucketId: item.bucketId })),
+      excludedIds
+    );
+
+    if (assignments.length === 0) {
+      return { retriedCount: 0, exhaustedCount };
+    }
+
+    cancelBatchRef.current = false;
+    isBulkRetryingRef.current = true;
+    setIsGeneratingBatch(true);
+
+    const snapshot: GenerationSettings = {
+      ...settings,
+      imageSize: getEffectiveSize(settings.modelId, settings.imageSize),
+    };
+    const slotCost = getUnitCost(snapshot.modelId, snapshot.imageSize);
+    const assignmentById = new Map(assignments.map((a) => [a.itemId, a]));
+
+    setGallery((prev) =>
+      prev.map((item) => {
+        const next = assignmentById.get(item.id);
+        if (!next) return item;
+        return {
+          ...item,
+          bucketId: next.bucketId,
+          bucketName: next.bucketName,
+          promptId: next.prompt.id,
+          promptTitle: next.prompt.title,
+          promptText: next.prompt.text,
+          captionText: buildTrainingCaption(next.prompt.text, snapshot, ''),
+          status: 'queued',
+          errorMessage: undefined,
+          included: false,
+          modelId: snapshot.modelId,
+          imageSize: snapshot.imageSize,
+          aspectRatio: snapshot.aspectRatio,
+          estimatedCost: slotCost,
+        };
+      })
+    );
+
+    await runConcurrentQueue(
+      assignments,
+      MAX_CONCURRENCY,
+      () => cancelBatchRef.current,
+      (task) =>
+        runCardSlot(
+          task.itemId,
+          task.prompt.text,
+          snapshot,
+          faceRef,
+          bodyRef,
+          task.prompt.id
+        )
+    );
+
+    if (cancelBatchRef.current) {
+      setGallery((prev) =>
+        prev.map((item) =>
+          item.status === 'queued'
+            ? {
+                ...item,
+                status: 'error',
+                errorMessage: 'Cancelled before completion.',
+              }
+            : item
+        )
+      );
+    }
+
+    isBulkRetryingRef.current = false;
+    setIsGeneratingBatch(false);
+    return { retriedCount: assignments.length, exhaustedCount };
+  }, [
+    faceRef,
+    bodyRef,
+    isGeneratingBatch,
+    gallery,
+    buckets,
+    settings,
+    recordFailedPromptIds,
+    getExcludedPromptIds,
+    setGallery,
+    runCardSlot,
+  ]);
+
+  const dismissFailedCard = useCallback(
+    (itemId: string) => {
+      const target = gallery.find((g) => g.id === itemId);
+      if (target?.promptId) {
+        recordFailedPromptIds([target.promptId]);
+      }
+      setGallery((prev) => prev.filter((item) => item.id !== itemId));
+    },
+    [gallery, recordFailedPromptIds, setGallery]
   );
 
   const toggleInclude = useCallback((itemId: string) => {
@@ -369,18 +598,29 @@ export function useDatasetStudio() {
     setBodyRef(null);
     setActiveSetSlug(null);
     setGallery([]);
+    setFailedPromptIds([]);
     await Promise.all([
       clearMediaState(),
       deleteUploadedReference(oldFaceId),
       deleteUploadedReference(oldBodyId),
     ]);
-  }, [cancelRemaining, faceRef?.uploadId, bodyRef?.uploadId, setActiveSetSlug]);
+  }, [
+    cancelRemaining,
+    faceRef?.uploadId,
+    bodyRef?.uploadId,
+    setFaceRef,
+    setBodyRef,
+    setActiveSetSlug,
+    setGallery,
+    setFailedPromptIds,
+  ]);
 
   const clearGalleryOnly = useCallback(() => {
     cancelRemaining();
     setActiveSetSlug(null);
     setGallery([]);
-  }, [cancelRemaining, setActiveSetSlug, setGallery]);
+    setFailedPromptIds([]);
+  }, [cancelRemaining, setActiveSetSlug, setGallery, setFailedPromptIds]);
 
   // Hydrate studio state from a saved disk set so the user can inspect or add more frames.
   const applySavedSet = useCallback(
@@ -416,13 +656,24 @@ export function useDatasetStudio() {
           saved.exportSettings?.triggerWord ||
           exportSettings.triggerWord,
       };
+      const nextFailedIds = Array.from(
+        new Set([
+          ...(saved.failedPromptIds ?? []),
+          ...saved.gallery
+            .filter((g) => g.status === 'error')
+            .map((g) => g.promptId),
+        ])
+      );
+
       setExportSettings(nextExport);
       setGallery(saved.gallery);
+      setFailedPromptIds(nextFailedIds);
       markExternalLoadSynced(
         saved.slug || null,
         saved.gallery,
         nextSettings,
-        nextExport
+        nextExport,
+        nextFailedIds
       );
     },
     [
@@ -435,6 +686,7 @@ export function useDatasetStudio() {
       setSettings,
       setExportSettings,
       setGallery,
+      setFailedPromptIds,
       markExternalLoadSynced,
     ]
   );
@@ -460,6 +712,7 @@ export function useDatasetStudio() {
     autoSaveError,
     applySavedAssets,
     gallery,
+    failedPromptIds,
     isGeneratingBatch,
     plannedCount,
     unitCost,
@@ -470,6 +723,8 @@ export function useDatasetStudio() {
     cancelRemaining,
     regenerateCard,
     swapAndRetryCard,
+    swapAndRetryFailed,
+    dismissFailedCard,
     toggleInclude,
     setAllIncluded,
     updateCardCaption,

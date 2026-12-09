@@ -106,4 +106,5 @@ export interface LoadedSavedSet {
   faceRef: ReferenceImage | null;
   bodyRef: ReferenceImage | null;
   gallery: GalleryItem[];
+  failedPromptIds?: string[];
 }

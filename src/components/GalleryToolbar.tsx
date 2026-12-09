@@ -5,9 +5,11 @@ import {
   FolderOutput,
   HardDrive,
   Loader2,
+  Shuffle,
   Square,
   Trash2,
 } from 'lucide-react';
+import { formatUsd } from '../config/models';
 import { sanitizeClientSlug } from '../hooks/useAutoSaveSet';
 import type { ExportSettings, GalleryItem, PromptBucket } from '../types/dataset';
 
@@ -16,6 +18,8 @@ interface GalleryToolbarProps {
   buckets: PromptBucket[];
   activeBucketFilter: string;
   isGenerating: boolean;
+  unitCost: number;
+  hasFaceRef: boolean;
   canSaveLocal: boolean;
   isSavingLocal: boolean;
   isExportingFizgig: boolean;
@@ -26,6 +30,7 @@ interface GalleryToolbarProps {
   onBucketFilterChange: (bucketId: string) => void;
   onSelectAll: () => void;
   onDeselectAll: () => void;
+  onSwapRetryFailed: () => void;
   onCancelRemaining: () => void;
   onClearGallery: () => void;
   onExportSettingsChange: (patch: Partial<ExportSettings>) => void;
@@ -42,6 +47,8 @@ export function GalleryToolbar({
   buckets,
   activeBucketFilter,
   isGenerating,
+  unitCost,
+  hasFaceRef,
   canSaveLocal,
   isSavingLocal,
   isExportingFizgig,
@@ -52,6 +59,7 @@ export function GalleryToolbar({
   onBucketFilterChange,
   onSelectAll,
   onDeselectAll,
+  onSwapRetryFailed,
   onCancelRemaining,
   onClearGallery,
   onExportSettingsChange,
@@ -63,6 +71,7 @@ export function GalleryToolbar({
     (item) => item.status === 'done' || item.status === 'error'
   ).length;
   const successCount = gallery.filter((item) => item.status === 'done').length;
+  const errorCount = gallery.filter((item) => item.status === 'error').length;
   const approvedCount = gallery.filter(
     (item) => item.status === 'done' && item.included
   ).length;
@@ -273,8 +282,30 @@ export function GalleryToolbar({
             })}
           </div>
 
-          {/* Select All / Deselect All / Clear */}
-          <div className="flex items-center gap-3 text-xs text-zinc-400 shrink-0">
+          {/* Bulk Recovery + Select All / Deselect All / Clear */}
+          <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-400 shrink-0">
+            {errorCount > 0 && (
+              <>
+                <button
+                  type="button"
+                  onClick={onSwapRetryFailed}
+                  disabled={isGenerating || !hasFaceRef}
+                  title="Assign a fresh, unused prompt to every failed slot (never reusing used or failed prompts) and retry"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-amber-500/40 bg-amber-500/10 text-amber-200 hover:bg-amber-500/15 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Shuffle className="w-3.5 h-3.5" />
+                  <span>
+                    Swap &amp; Retry Failed ({errorCount})
+                  </span>
+                  <span className="font-mono tabular-nums text-[11px] text-amber-300/90">
+                    ~{formatUsd(errorCount * unitCost)}
+                  </span>
+                </button>
+                <span className="text-zinc-700" aria-hidden="true">
+                  |
+                </span>
+              </>
+            )}
             <button
               type="button"
               onClick={onSelectAll}

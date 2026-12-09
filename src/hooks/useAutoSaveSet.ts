@@ -34,7 +34,8 @@ function normalizeUrlForSig(url: string): string {
 function buildSyncSignature(
   gallery: GalleryItem[],
   settings: GenerationSettings,
-  exportSettings: ExportSettings
+  exportSettings: ExportSettings,
+  failedPromptIds: string[]
 ): string {
   const doneItems = gallery
     .filter((item) => item.status === 'done' && Boolean(item.imageDataUrl))
@@ -54,6 +55,7 @@ function buildSyncSignature(
     triggerWord: exportSettings.triggerWord.trim(),
     includeCaptions: exportSettings.includeCaptions,
     includeManifest: exportSettings.includeManifest,
+    failedPromptIds,
   });
 }
 
@@ -69,6 +71,7 @@ interface UseAutoSaveSetParams {
   exportSettings: ExportSettings;
   gallery: GalleryItem[];
   setGallery: React.Dispatch<React.SetStateAction<GalleryItem[]>>;
+  failedPromptIds: string[];
 }
 
 /**
@@ -88,6 +91,7 @@ export function useAutoSaveSet({
   exportSettings,
   gallery,
   setGallery,
+  failedPromptIds,
 }: UseAutoSaveSetParams) {
   const [autoSaveStatus, setAutoSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [autoSaveError, setAutoSaveError] = useState<string | null>(null);
@@ -104,8 +108,16 @@ export function useAutoSaveSet({
     settings,
     exportSettings,
     gallery,
+    failedPromptIds,
   });
-  latestRef.current = { faceRef, bodyRef, settings, exportSettings, gallery };
+  latestRef.current = {
+    faceRef,
+    bodyRef,
+    settings,
+    exportSettings,
+    gallery,
+    failedPromptIds,
+  };
 
   const applySavedAssets = useCallback(
     (saved: SaveLocalSetResult) => {
@@ -162,13 +174,15 @@ export function useAutoSaveSet({
       loadedSlug: string | null,
       loadedGallery: GalleryItem[],
       loadedSettings: GenerationSettings,
-      loadedExport: ExportSettings
+      loadedExport: ExportSettings,
+      loadedFailedPromptIds: string[] = []
     ) => {
       activeSlugRef.current = loadedSlug;
       lastSavedSigRef.current = buildSyncSignature(
         loadedGallery,
         loadedSettings,
-        loadedExport
+        loadedExport,
+        loadedFailedPromptIds
       );
       suppressNextRef.current = true;
       setAutoSaveStatus(loadedSlug ? 'saved' : 'idle');
@@ -184,7 +198,8 @@ export function useAutoSaveSet({
     const sigBefore = buildSyncSignature(
       snap.gallery,
       snap.settings,
-      snap.exportSettings
+      snap.exportSettings,
+      snap.failedPromptIds
     );
     if (!sigBefore || sigBefore === lastSavedSigRef.current) return;
 
@@ -206,6 +221,7 @@ export function useAutoSaveSet({
         faceRef: snap.faceRef,
         bodyRef: snap.bodyRef,
         gallery: snap.gallery,
+        failedPromptIds: snap.failedPromptIds,
       });
 
       // Compute expected post-swap signature so replacing base64 -> disk URL doesn't re-trigger.
@@ -217,7 +233,8 @@ export function useAutoSaveSet({
       lastSavedSigRef.current = buildSyncSignature(
         swappedGallery,
         snap.settings,
-        snap.exportSettings
+        snap.exportSettings,
+        snap.failedPromptIds
       );
 
       applySavedAssets(saved);
@@ -234,7 +251,8 @@ export function useAutoSaveSet({
       const currentSig = buildSyncSignature(
         currentSnap.gallery,
         currentSnap.settings,
-        currentSnap.exportSettings
+        currentSnap.exportSettings,
+        currentSnap.failedPromptIds
       );
       if (currentSig && currentSig !== lastSavedSigRef.current) {
         window.setTimeout(() => {
@@ -244,7 +262,12 @@ export function useAutoSaveSet({
     }
   }, [applySavedAssets]);
 
-  const currentSignature = buildSyncSignature(gallery, settings, exportSettings);
+  const currentSignature = buildSyncSignature(
+    gallery,
+    settings,
+    exportSettings,
+    failedPromptIds
+  );
 
   useEffect(() => {
     if (!hydrated) return;

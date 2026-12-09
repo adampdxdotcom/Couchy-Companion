@@ -28,6 +28,7 @@ export interface PersistedMediaState {
   faceRef: ReferenceImage | null;
   bodyRef: ReferenceImage | null;
   gallery: GalleryItem[];
+  failedPromptIds?: string[];
 }
 
 export function saveConfigState(config: PersistedConfigState): void {

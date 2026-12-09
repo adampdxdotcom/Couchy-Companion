@@ -64,6 +64,7 @@ export async function saveLocalSet(params: {
   faceRef: ReferenceImage | null;
   bodyRef: ReferenceImage | null;
   gallery: GalleryItem[];
+  failedPromptIds?: string[];
 }): Promise<SaveLocalSetResult> {
   const completedGallery = params.gallery.filter(
     (item) => item.status === 'done' && Boolean(item.imageDataUrl)
@@ -81,6 +82,7 @@ export async function saveLocalSet(params: {
       faceRef: compactRefForSave(params.faceRef),
       bodyRef: compactRefForSave(params.bodyRef),
       gallery: completedGallery,
+      failedPromptIds: params.failedPromptIds,
     }),
   });
 

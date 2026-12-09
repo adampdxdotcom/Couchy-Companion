@@ -217,6 +217,7 @@ export default function App() {
         faceRef: studio.faceRef,
         bodyRef: studio.bodyRef,
         gallery: studio.gallery,
+        failedPromptIds: studio.failedPromptIds,
       });
 
       studio.applySavedAssets(saved);
@@ -428,6 +429,42 @@ export default function App() {
     }
   };
 
+  const handleGenerate = async (append: boolean) => {
+    setActiveBucketFilter('all');
+    const result = await studio.generateDataset(append);
+    if (append && result.exhausted) {
+      showToast(
+        'err',
+        'No unused prompts left — every enabled prompt in your buckets has already been used or failed in this set.'
+      );
+    }
+  };
+
+  const handleSwapSinglePrompt = async (itemId: string) => {
+    const swapped = await studio.swapAndRetryCard(itemId);
+    if (!swapped) {
+      showToast(
+        'err',
+        'No unused prompts left in your enabled buckets. Enable or add more prompts, or edit this prompt directly.'
+      );
+    }
+  };
+
+  const handleSwapRetryFailed = async () => {
+    const { retriedCount, exhaustedCount } = await studio.swapAndRetryFailed();
+    if (retriedCount === 0 && exhaustedCount > 0) {
+      showToast(
+        'err',
+        'No unused prompts left to swap in. Enable or add more prompts in the Prompt Library.'
+      );
+    } else if (exhaustedCount > 0) {
+      showToast(
+        'ok',
+        `Swapped and retried ${retriedCount} failed ${retriedCount === 1 ? 'slot' : 'slots'} (${exhaustedCount} skipped — no unused prompts left).`
+      );
+    }
+  };
+
   const canSaveLocal =
     Boolean(studio.faceRef) ||
     studio.gallery.some((item) => item.status === 'done');
@@ -500,10 +537,7 @@ export default function App() {
             isGenerating={studio.isGeneratingBatch}
             isSubmittingBatch={isSubmittingBatch}
             hasExistingGallery={studio.gallery.length > 0}
-            onGenerate={(append) => {
-              setActiveBucketFilter('all');
-              void studio.generateDataset(append);
-            }}
+            onGenerate={(append) => void handleGenerate(append)}
             onQueueBatch={() => void handleQueueBatch()}
             onCancel={studio.cancelRemaining}
           />
@@ -516,6 +550,8 @@ export default function App() {
             buckets={studio.buckets}
             activeBucketFilter={activeBucketFilter}
             isGenerating={studio.isGeneratingBatch}
+            unitCost={studio.unitCost}
+            hasFaceRef={Boolean(studio.faceRef)}
             canSaveLocal={canSaveLocal}
             isSavingLocal={isSavingLocal}
             isExportingFizgig={isExportingFizgig}
@@ -528,6 +564,7 @@ export default function App() {
             onDeselectAll={() =>
               studio.setAllIncluded(false, activeBucketFilter)
             }
+            onSwapRetryFailed={() => void handleSwapRetryFailed()}
             onCancelRemaining={studio.cancelRemaining}
             onClearGallery={studio.clearGalleryOnly}
             onExportSettingsChange={(patch) =>
@@ -598,7 +635,8 @@ export default function App() {
                     onToggleInclude={studio.toggleInclude}
                     onOpenLightbox={setLightboxItemId}
                     onRegenerate={(id) => void studio.regenerateCard(id)}
-                    onSwapPrompt={(id) => void studio.swapAndRetryCard(id)}
+                    onSwapPrompt={(id) => void handleSwapSinglePrompt(id)}
+                    onDismissFailed={studio.dismissFailedCard}
                   />
                 ))}
               </div>

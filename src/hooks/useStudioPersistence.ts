@@ -109,6 +109,7 @@ export function useStudioPersistence() {
   );
   const [activeSetSlug, setActiveSetSlug] = useState<string | null>(null);
   const [gallery, setGallery] = useState<GalleryItem[]>([]);
+  const [failedPromptIds, setFailedPromptIds] = useState<string[]>([]);
 
   const activeMode = settings.datasetMode;
   const buckets = bucketsByMode[activeMode] ?? getStarterBuckets(activeMode);
@@ -189,6 +190,9 @@ export function useStudioPersistence() {
             )
           );
         }
+        if (Array.isArray(savedMedia.failedPromptIds)) {
+          setFailedPromptIds(savedMedia.failedPromptIds);
+        }
       })
       .finally(() => setHydrated(true));
   }, []);
@@ -217,10 +221,10 @@ export function useStudioPersistence() {
   useEffect(() => {
     if (!hydrated) return;
     const timer = window.setTimeout(() => {
-      void saveMediaState({ faceRef, bodyRef, gallery });
+      void saveMediaState({ faceRef, bodyRef, gallery, failedPromptIds });
     }, 250);
     return () => window.clearTimeout(timer);
-  }, [hydrated, faceRef, bodyRef, gallery]);
+  }, [hydrated, faceRef, bodyRef, gallery, failedPromptIds]);
 
   return {
     hydrated,
@@ -242,5 +246,7 @@ export function useStudioPersistence() {
     setActiveSetSlug,
     gallery,
     setGallery,
+    failedPromptIds,
+    setFailedPromptIds,
   };
 }

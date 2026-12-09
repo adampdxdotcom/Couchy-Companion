@@ -597,6 +597,11 @@ export async function importBatchResults(
   }
 
   const completedGallery = gallery.filter((g) => g.status === 'done');
+  const failedPromptIds = Array.from(
+    new Set(
+      gallery.filter((g) => g.status === 'error').map((g) => g.promptId)
+    )
+  );
   const pad = (n: number) => String(n).padStart(2, '0');
   const nowDate = new Date();
   const draftStamp = `${nowDate.getFullYear()}${pad(nowDate.getMonth() + 1)}${pad(nowDate.getDate())}-${pad(nowDate.getHours())}${pad(nowDate.getMinutes())}${pad(nowDate.getSeconds())}`;
@@ -635,6 +640,7 @@ export async function importBatchResults(
       faceRef: restoredFace,
       bodyRef: restoredBody,
       gallery: completedGallery,
+      failedPromptIds,
     });
     savedSetInfo = {
       slug: saved.slug,
@@ -682,6 +688,7 @@ export async function importBatchResults(
       faceRef: diskFaceRef,
       bodyRef: diskBodyRef,
       gallery: hydratedGallery,
+      failedPromptIds,
     },
     savedSet: savedSetInfo,
     succeededCount,

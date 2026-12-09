@@ -105,18 +105,22 @@ export function getPlannedImageCount(
 
 /**
  * Builds an ordered list of unique prompts according to the active sampling mode.
- * Never returns duplicate prompts within a batch.
+ * Never returns duplicate prompts within a batch or any ID in excludePromptIds.
  */
 export function buildSamplingPlan(
   buckets: PromptBucket[],
   samplingMode: SamplingMode,
-  totalTargetCount: number
+  totalTargetCount: number,
+  excludePromptIds?: Set<string>
 ): SampledPromptTask[] {
+  const isAvailable = (p: PromptItem) =>
+    p.enabled && !(excludePromptIds && excludePromptIds.has(p.id));
+
   if (samplingMode === 'manual') {
     const selected: SampledPromptTask[] = [];
     for (const bucket of buckets) {
       for (const prompt of bucket.prompts) {
-        if (prompt.enabled && prompt.pinned) {
+        if (isAvailable(prompt) && prompt.pinned) {
           selected.push({
             bucketId: bucket.id,
             bucketName: bucket.name,
@@ -129,11 +133,11 @@ export function buildSamplingPlan(
   }
 
   if (samplingMode === 'total') {
-    // Distribute target count proportionally across buckets that have enabled prompts.
+    // Distribute target count proportionally across buckets that have available prompts.
     const pools = buckets
       .map((bucket) => ({
         bucket,
-        available: shuffleArray(bucket.prompts.filter((p) => p.enabled)),
+        available: shuffleArray(bucket.prompts.filter(isAvailable)),
       }))
       .filter((entry) => entry.available.length > 0);
 
@@ -163,12 +167,12 @@ export function buildSamplingPlan(
   // Default: per-bucket counts, prioritizing pinned prompts first, then random fill without duplicates.
   const tasks: SampledPromptTask[] = [];
   for (const bucket of buckets) {
-    const enabled = bucket.prompts.filter((p) => p.enabled);
-    const target = Math.min(Math.max(0, bucket.count), enabled.length);
+    const available = bucket.prompts.filter(isAvailable);
+    const target = Math.min(Math.max(0, bucket.count), available.length);
     if (target === 0) continue;
 
-    const pinned = enabled.filter((p) => p.pinned);
-    const unpinned = shuffleArray(enabled.filter((p) => !p.pinned));
+    const pinned = available.filter((p) => p.pinned);
+    const unpinned = shuffleArray(available.filter((p) => !p.pinned));
     const chosen = [...pinned, ...unpinned].slice(0, target);
 
     for (const prompt of chosen) {
@@ -184,18 +188,20 @@ export function buildSamplingPlan(
 }
 
 /**
- * Picks an unused enabled prompt from the same bucket (or fallback bucket)
- * when the user clicks "Swap with Another Prompt" on a failed card.
+ * Picks an unused enabled prompt from the same bucket (or another enabled bucket).
+ * Returns null when every enabled prompt has already been used or failed.
  */
 export function findSwapPrompt(
   buckets: PromptBucket[],
   preferredBucketId: string,
-  usedPromptIds: Set<string>
+  excludedPromptIds: Set<string>
 ): { bucketId: string; bucketName: string; prompt: PromptItem } | null {
   const preferredBucket = buckets.find((b) => b.id === preferredBucketId);
   if (preferredBucket) {
     const candidates = shuffleArray(
-      preferredBucket.prompts.filter((p) => p.enabled && !usedPromptIds.has(p.id))
+      preferredBucket.prompts.filter(
+        (p) => p.enabled && !excludedPromptIds.has(p.id)
+      )
     );
     if (candidates[0]) {
       return {
@@ -207,8 +213,9 @@ export function findSwapPrompt(
   }
 
   for (const bucket of buckets) {
+    if (bucket.id === preferredBucketId) continue;
     const candidates = shuffleArray(
-      bucket.prompts.filter((p) => p.enabled && !usedPromptIds.has(p.id))
+      bucket.prompts.filter((p) => p.enabled && !excludedPromptIds.has(p.id))
     );
     if (candidates[0]) {
       return {
@@ -219,17 +226,43 @@ export function findSwapPrompt(
     }
   }
 
-  // Fallback: allow reusing another prompt from preferred bucket if all prompts were already used
-  if (preferredBucket && preferredBucket.prompts.length > 0) {
-    const pool = shuffleArray(preferredBucket.prompts.filter((p) => p.enabled));
-    if (pool[0]) {
-      return {
-        bucketId: preferredBucket.id,
-        bucketName: preferredBucket.name,
-        prompt: pool[0],
-      };
+  return null;
+}
+
+export interface FailedSlotSwapAssignment {
+  itemId: string;
+  bucketId: string;
+  bucketName: string;
+  prompt: PromptItem;
+}
+
+/**
+ * Programmatically assigns a distinct, unused prompt to each failed slot without
+ * ever reusing prompts already in the gallery or previously failed prompts.
+ */
+export function planSwapsForFailedSlots(
+  buckets: PromptBucket[],
+  failedSlots: Array<{ id: string; bucketId: string }>,
+  excludedPromptIds: Set<string>
+): { assignments: FailedSlotSwapAssignment[]; exhaustedCount: number } {
+  const taken = new Set(excludedPromptIds);
+  const assignments: FailedSlotSwapAssignment[] = [];
+  let exhaustedCount = 0;
+
+  for (const slot of failedSlots) {
+    const next = findSwapPrompt(buckets, slot.bucketId, taken);
+    if (!next) {
+      exhaustedCount += 1;
+      continue;
     }
+    taken.add(next.prompt.id);
+    assignments.push({
+      itemId: slot.id,
+      bucketId: next.bucketId,
+      bucketName: next.bucketName,
+      prompt: next.prompt,
+    });
   }
 
-  return null;
+  return { assignments, exhaustedCount };
 }

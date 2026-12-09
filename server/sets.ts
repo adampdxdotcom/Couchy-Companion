@@ -54,12 +54,14 @@ export interface SavedSetManifest {
   faceRef: SetReferenceMeta | null;
   bodyRef: SetReferenceMeta | null;
   gallery: SavedGalleryRecord[];
+  failedPromptIds?: string[];
 }
 
 export interface SaveSetInput {
   setName: string;
   triggerWord: string;
   previousDraftSlug?: string;
+  failedPromptIds?: string[];
   settings: Record<string, unknown>;
   exportSettings: Record<string, unknown>;
   faceRef: {
@@ -415,6 +417,16 @@ export async function saveSetToDisk(input: SaveSetInput): Promise<{
   );
 
   const savedAt = new Date().toISOString();
+  const cleanFailedIds = Array.isArray(input.failedPromptIds)
+    ? Array.from(
+        new Set(
+          input.failedPromptIds.filter(
+            (id): id is string => typeof id === 'string' && id.trim().length > 0
+          )
+        )
+      )
+    : [];
+
   const manifest: SavedSetManifest = {
     version: 1,
     slug,
@@ -425,6 +437,7 @@ export async function saveSetToDisk(input: SaveSetInput): Promise<{
     faceRef: savedFaceMeta,
     bodyRef: savedBodyMeta,
     gallery: savedGallery,
+    failedPromptIds: cleanFailedIds.length > 0 ? cleanFailedIds : undefined,
   };
 
   await fs.writeFile(
@@ -556,6 +569,9 @@ export async function loadSavedSet(slug: string) {
         status: 'done' as const,
         imageDataUrl: `/api/sets/${slug}/files/images/${item.imageFile}`,
       })),
+      failedPromptIds: Array.isArray(manifest.failedPromptIds)
+        ? manifest.failedPromptIds
+        : [],
     };
   } catch {
     return null;
