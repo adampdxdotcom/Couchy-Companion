@@ -1,4 +1,4 @@
-import { Play, Square } from 'lucide-react';
+import { Clock, Play, Square } from 'lucide-react';
 import { DATASET_MODE_META } from '../config/datasetModes';
 import {
   formatUsd,
@@ -12,30 +12,37 @@ interface CostEstimateBoxProps {
   plannedCount: number;
   unitCost: number;
   estimatedTotalCost: number;
+  estimatedBatchTotalCost: number;
   hasFaceRef: boolean;
   isGenerating: boolean;
+  isSubmittingBatch: boolean;
   hasExistingGallery: boolean;
   onGenerate: (append: boolean) => void;
+  onQueueBatch: () => void;
   onCancel: () => void;
 }
 
 /**
- * Step 4: Sticky Cost Transparency Box + Generate Dataset trigger.
+ * Step 4: Sticky Cost Transparency Box + Live Generate & NB3 50%-off Batch trigger.
  */
 export function CostEstimateBox({
   settings,
   plannedCount,
   unitCost,
   estimatedTotalCost,
+  estimatedBatchTotalCost,
   hasFaceRef,
   isGenerating,
+  isSubmittingBatch,
   hasExistingGallery,
   onGenerate,
+  onQueueBatch,
   onCancel,
 }: CostEstimateBoxProps) {
   const model = getModelConfig(settings.modelId);
   const modeMeta = DATASET_MODE_META[settings.datasetMode];
-  const canGenerate = hasFaceRef && plannedCount > 0 && !isGenerating;
+  const canGenerate =
+    hasFaceRef && plannedCount > 0 && !isGenerating && !isSubmittingBatch;
 
   return (
     <div className="p-4 bg-zinc-900 border-t border-zinc-800/80 space-y-3 shrink-0">
@@ -62,8 +69,10 @@ export function CostEstimateBox({
         </div>
 
         <p className="text-[11px] text-zinc-500 leading-snug">
-          Estimate based on configured model rates. Each image runs as an
-          isolated API request.
+          Padded all-in estimate.{' '}
+          {model.supportsBatch
+            ? 'Use Batch below for 50% off async background runs.'
+            : 'Each image runs as an isolated API request.'}
         </p>
       </div>
 
@@ -96,6 +105,24 @@ export function CostEstimateBox({
                     : `Generate Dataset (${plannedCount})`}
             </span>
           </button>
+
+          {/* Async 50%-off Batch API trigger — visible only for Nano Banana 3 */}
+          {model.supportsBatch && (
+            <button
+              type="button"
+              disabled={!canGenerate}
+              onClick={onQueueBatch}
+              title="Submit to Gemini Batch API for 50% off (async turnaround: minutes to 24h)"
+              className="w-full py-2 px-3 rounded-lg text-xs font-medium bg-amber-500/10 border border-amber-500/40 text-amber-200 hover:bg-amber-500/15 hover:border-amber-400/60 disabled:opacity-45 disabled:cursor-not-allowed transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+            >
+              <Clock className="w-3.5 h-3.5 shrink-0" />
+              <span className="font-mono tabular-nums">
+                {isSubmittingBatch
+                  ? 'Queueing Batch...'
+                  : `Queue Batch (${plannedCount}) · ~${formatUsd(estimatedBatchTotalCost)} · 50% off`}
+              </span>
+            </button>
+          )}
 
           {hasExistingGallery && canGenerate && (
             <button

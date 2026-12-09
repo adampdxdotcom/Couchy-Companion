@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { normalizeModelId } from '../config/models';
 import {
   STARTER_BUCKETS_BY_MODE,
   STARTER_PROMPTS_VERSION,
@@ -22,7 +23,7 @@ import type {
 
 export const DEFAULT_SETTINGS: GenerationSettings = {
   datasetMode: 'character',
-  modelId: 'gemini-nano-banana-2.1',
+  modelId: 'gemini-nano-banana-3',
   imageSize: '1K',
   aspectRatio: '1:1',
   subjectMode: 'match',
@@ -120,7 +121,11 @@ export function useStudioPersistence() {
     const savedConfig = loadConfigState();
     if (savedConfig) {
       if (savedConfig.settings) {
-        setSettings({ ...DEFAULT_SETTINGS, ...savedConfig.settings });
+        setSettings({
+          ...DEFAULT_SETTINGS,
+          ...savedConfig.settings,
+          modelId: normalizeModelId(savedConfig.settings.modelId),
+        });
       }
       const savedVersion = savedConfig.starterPromptsVersion ?? 1;
       const needsMerge = savedVersion < STARTER_PROMPTS_VERSION;

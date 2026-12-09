@@ -28,6 +28,20 @@ import {
   readUploadedImage,
   saveUploadedImage,
 } from './server/uploads.ts';
+import {
+  ensureBatchesDir,
+  isBatchesDirWritable,
+  readBatchRefFile,
+} from './server/batchStore.ts';
+import {
+  cancelSingleBatch,
+  deleteSingleBatch,
+  importBatchResults,
+  listBatches,
+  refreshSingleBatch,
+  submitNanoBanana3Batch,
+} from './server/batches.ts';
+import type { SubmitBatchRequest } from './src/types/batches.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -66,21 +80,25 @@ async function startServer() {
 
   await ensureUploadDir().catch(() => undefined);
   await ensureSetsDir().catch(() => undefined);
+  await ensureBatchesDir().catch(() => undefined);
 
   // Larger limit supports saving full multi-image 2K/4K datasets to disk in one request.
   app.use(express.json({ limit: '500mb' }));
 
   app.get('/api/health', async (_req, res) => {
-    const [uploadDirWritable, setsDirWritable] = await Promise.all([
-      isUploadDirWritable(),
-      isSetsDirWritable(),
-    ]);
-    const ok = uploadDirWritable && setsDirWritable;
+    const [uploadDirWritable, setsDirWritable, batchesDirWritable] =
+      await Promise.all([
+        isUploadDirWritable(),
+        isSetsDirWritable(),
+        isBatchesDirWritable(),
+      ]);
+    const ok = uploadDirWritable && setsDirWritable && batchesDirWritable;
     res.status(ok ? 200 : 503).json({
       ok,
       hasApiKey: Boolean(process.env.GEMINI_API_KEY),
       uploadDirWritable,
       setsDirWritable,
+      batchesDirWritable,
     });
   });
 
@@ -250,6 +268,116 @@ async function startServer() {
     }
   });
 
+  // Nano Banana 3 asynchronous Batch API jobs (50% off standard rates)
+  app.get('/api/batches', async (req, res) => {
+    try {
+      const refresh = req.query.refresh === '1' || req.query.refresh === 'true';
+      const batches = await listBatches(refresh);
+      return res.json({ batches });
+    } catch (err) {
+      const formatted = formatGeminiError(err);
+      console.error('[batches] GET /api/batches failed:', formatted.message);
+      return res.status(formatted.status).json({ error: formatted.message });
+    }
+  });
+
+  app.post('/api/batches', async (req, res) => {
+    try {
+      const body = (req.body || {}) as SubmitBatchRequest;
+      const facePayload = await resolveReferencePayload(
+        body.faceRef?.uploadId,
+        body.faceRef?.setRef,
+        body.faceRef?.base64
+          ? { base64: body.faceRef.base64, mimeType: body.faceRef.mimeType }
+          : null
+      );
+      if (!facePayload) {
+        return res
+          .status(400)
+          .json({ error: 'A primary reference image is required.' });
+      }
+      const bodyPayload = body.bodyRef
+        ? await resolveReferencePayload(
+            body.bodyRef.uploadId,
+            body.bodyRef.setRef,
+            body.bodyRef.base64
+              ? { base64: body.bodyRef.base64, mimeType: body.bodyRef.mimeType }
+              : null
+          )
+        : null;
+
+      const batch = await submitNanoBanana3Batch(body, facePayload, bodyPayload);
+      console.log(
+        `[batches] Submitted "${batch.id}" (${batch.slotCount} slots, ${batch.imageSize}) -> ${batch.remoteName}`
+      );
+      return res.status(201).json({ batch });
+    } catch (err) {
+      const formatted = formatGeminiError(err);
+      console.error('[batches] POST /api/batches failed:', formatted.message);
+      return res.status(formatted.status).json({ error: formatted.message });
+    }
+  });
+
+  app.post('/api/batches/:id/refresh', async (req, res) => {
+    try {
+      const batch = await refreshSingleBatch(req.params.id);
+      if (!batch) return res.status(404).json({ error: 'Batch job not found.' });
+      return res.json({ batch });
+    } catch (err) {
+      const formatted = formatGeminiError(err);
+      console.error('[batches] refresh failed:', formatted.message);
+      return res.status(formatted.status).json({ error: formatted.message });
+    }
+  });
+
+  app.post('/api/batches/:id/cancel', async (req, res) => {
+    try {
+      const batch = await cancelSingleBatch(req.params.id);
+      if (!batch) return res.status(404).json({ error: 'Batch job not found.' });
+      return res.json({ batch });
+    } catch (err) {
+      const formatted = formatGeminiError(err);
+      console.error('[batches] cancel failed:', formatted.message);
+      return res.status(formatted.status).json({ error: formatted.message });
+    }
+  });
+
+  app.post('/api/batches/:id/import', async (req, res) => {
+    try {
+      const { saveAsSet, setName } = (req.body || {}) as {
+        saveAsSet?: boolean;
+        setName?: string;
+      };
+      const result = await importBatchResults(req.params.id, {
+        saveAsSet: Boolean(saveAsSet),
+        setName,
+      });
+      console.log(
+        `[batches] Imported "${req.params.id}" (${result.succeededCount} ok, ${result.failedCount} failed)`
+      );
+      return res.json(result);
+    } catch (err) {
+      const formatted = formatGeminiError(err);
+      console.error('[batches] import failed:', formatted.message);
+      return res.status(formatted.status).json({ error: formatted.message });
+    }
+  });
+
+  app.delete('/api/batches/:id', async (req, res) => {
+    const removed = await deleteSingleBatch(req.params.id);
+    if (!removed) return res.status(404).json({ error: 'Batch job not found.' });
+    return res.json({ deleted: true });
+  });
+
+  app.get('/api/batches/:id/files/:fileName', async (req, res) => {
+    const file = await readBatchRefFile(req.params.id, req.params.fileName);
+    if (!file) return res.status(404).json({ error: 'Batch file not found.' });
+    res.setHeader('Content-Type', file.mimeType);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'private, max-age=3600');
+    return res.send(file.buffer);
+  });
+
   // Return clean JSON and log parser errors (e.g. 413 Payload Too Large) even in production.
   app.use(
     (
@@ -297,7 +425,7 @@ async function startServer() {
   app.listen(port, '0.0.0.0', () => {
     console.log(`Couchy Companion server running on http://localhost:${port}`);
     console.log(
-      `[paths] uploads=${process.env.UPLOAD_DIR || './uploads'} sets=${process.env.SETS_DIR || './data/sets'} fizgig=${process.env.FIZGIG_EXPORT_DIR || process.env.FIZGIG_TRAIN_DIR || './data/fizgig_training'}`
+      `[paths] uploads=${process.env.UPLOAD_DIR || './uploads'} sets=${process.env.SETS_DIR || './data/sets'} batches=${process.env.BATCHES_DIR || './data/batches'} fizgig=${process.env.FIZGIG_EXPORT_DIR || process.env.FIZGIG_TRAIN_DIR || './data/fizgig_training'}`
     );
   });
 }

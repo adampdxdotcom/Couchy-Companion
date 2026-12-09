@@ -1,7 +1,7 @@
 export type DatasetMode = 'character' | 'outfit' | 'object';
 
 export type NanoBananaModelId =
-  | 'gemini-3.1-flash-lite-image'
+  | 'gemini-nano-banana-3'
   | 'gemini-nano-banana-2.1'
   | 'gemini-3-pro-image';
 

@@ -1,12 +1,13 @@
 import { GoogleGenAI } from '@google/genai';
 
 const ALLOWED_MODELS = new Set([
-  'gemini-3.1-flash-lite-image',
+  'gemini-nano-banana-3',
   'gemini-nano-banana-2.1',
   'gemini-3-pro-image',
 ]);
 
 const SIZE_CAPABLE_MODELS = new Set([
+  'gemini-nano-banana-3',
   'gemini-nano-banana-2.1',
   'gemini-3-pro-image',
 ]);
@@ -45,7 +46,7 @@ export interface GeneratedImageResult {
   imageSize: string;
 }
 
-function getGeminiClient(): GoogleGenAI {
+export function getGeminiClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     throw new Error('GEMINI_API_KEY is not configured on the server.');
@@ -61,7 +62,7 @@ function getGeminiClient(): GoogleGenAI {
 }
 
 // Assemble mode-specific anchoring instructions paired with scene & global modifiers.
-function buildGenerationPrompt(
+export function buildGenerationPrompt(
   body: GenerateRequestBody,
   hasSecondaryRef: boolean
 ): string {
@@ -236,7 +237,7 @@ export async function generateCharacterImage(
 ): Promise<GeneratedImageResult | { error: string; status: number }> {
   const modelId = ALLOWED_MODELS.has(body.modelId || '')
     ? (body.modelId as string)
-    : 'gemini-3.1-flash-lite-image';
+    : 'gemini-nano-banana-3';
   const aspectRatio = ALLOWED_RATIOS.has(body.aspectRatio || '')
     ? (body.aspectRatio as string)
     : '1:1';
@@ -284,19 +285,7 @@ export async function generateCharacterImage(
   const finishReason = candidate?.finishReason;
   const responseParts = candidate?.content?.parts ?? [];
 
-  let imageDataUrl: string | null = null;
-  let textFeedback = '';
-
-  for (const part of responseParts) {
-    if (part.inlineData?.data) {
-      const mime = part.inlineData.mimeType || 'image/png';
-      imageDataUrl = `data:${mime};base64,${part.inlineData.data}`;
-      break;
-    }
-    if (part.text) {
-      textFeedback += part.text;
-    }
-  }
+  const { imageDataUrl, textFeedback } = extractImageFromParts(responseParts);
 
   if (!imageDataUrl) {
     const reason =
@@ -313,4 +302,30 @@ export async function generateCharacterImage(
     aspectRatio,
     imageSize: imageConfig.imageSize ?? '1K',
   };
+}
+
+// Extract the final rendered image from candidate parts, skipping Nano Banana 3 thought parts.
+export function extractImageFromParts(
+  parts: Array<{
+    thought?: boolean;
+    inlineData?: { data?: string; mimeType?: string };
+    text?: string;
+  }>
+): { imageDataUrl: string | null; textFeedback: string } {
+  let imageDataUrl: string | null = null;
+  let textFeedback = '';
+
+  for (const part of parts) {
+    if (part.thought) continue;
+    if (part.inlineData?.data) {
+      const mime = part.inlineData.mimeType || 'image/png';
+      imageDataUrl = `data:${mime};base64,${part.inlineData.data}`;
+      break;
+    }
+    if (part.text) {
+      textFeedback += part.text;
+    }
+  }
+
+  return { imageDataUrl, textFeedback };
 }

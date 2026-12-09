@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Camera, Layers, PackageCheck } from 'lucide-react';
+import { BatchesModal } from './components/BatchesModal';
 import { BucketControls } from './components/BucketControls';
 import { CostEstimateBox } from './components/CostEstimateBox';
 import { DatasetModeSwitcher } from './components/DatasetModeSwitcher';
@@ -13,10 +14,20 @@ import { ReferenceUploader } from './components/ReferenceUploader';
 import { SaveSetNameModal } from './components/SaveSetNameModal';
 import { TopBar } from './components/TopBar';
 import { DATASET_MODE_META } from './config/datasetModes';
+import { formatUsd } from './config/models';
 import { getStarterBuckets } from './data/starterPrompts';
 import { useDatasetStudio } from './hooks/useDatasetStudio';
+import {
+  cancelBatchJob,
+  deleteBatchJob,
+  fetchBatches,
+  importBatchJob,
+  submitBatchJob,
+} from './lib/batchesClient';
+import { buildSamplingPlan, buildTrainingCaption } from './lib/captionBuilder';
 import { exportToFizgig, openLocalSet, saveLocalSet } from './lib/setsClient';
 import { exportDatasetZip } from './lib/zipExporter';
+import type { BatchJobSummary } from './types/batches';
 import type { DatasetMode } from './types/dataset';
 
 export default function App() {
@@ -38,6 +49,11 @@ export default function App() {
     null
   );
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const [batchesOpen, setBatchesOpen] = useState(false);
+  const [batches, setBatches] = useState<BatchJobSummary[]>([]);
+  const [isRefreshingBatches, setIsRefreshingBatches] = useState(false);
+  const [isSubmittingBatch, setIsSubmittingBatch] = useState(false);
+  const [busyBatchId, setBusyBatchId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ type: 'ok' | 'err'; text: string } | null>(
     null
   );
@@ -51,6 +67,55 @@ export default function App() {
       type === 'err' ? 8000 : 4000
     );
   };
+
+  const refreshBatches = useCallback(async (pollRemote: boolean) => {
+    try {
+      setIsRefreshingBatches(true);
+      const list = await fetchBatches(pollRemote);
+      setBatches(list);
+    } catch {
+      // Non-fatal background check; manual refresh surfaces errors via modal.
+    } finally {
+      setIsRefreshingBatches(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshBatches(false);
+  }, [refreshBatches]);
+
+  const hasActiveBatches = useMemo(
+    () =>
+      batches.some(
+        (b) =>
+          b.state === 'JOB_STATE_QUEUED' ||
+          b.state === 'JOB_STATE_PENDING' ||
+          b.state === 'JOB_STATE_RUNNING' ||
+          b.state === 'JOB_STATE_CANCELLING'
+      ),
+    [batches]
+  );
+
+  // Gently poll Google Batch API every 60s only while jobs are still running.
+  useEffect(() => {
+    if (!hasActiveBatches) return;
+    const id = window.setInterval(() => {
+      void refreshBatches(true);
+    }, 60000);
+    return () => window.clearInterval(id);
+  }, [hasActiveBatches, refreshBatches]);
+
+  const batchBadgeCount = useMemo(
+    () =>
+      batches.filter(
+        (b) =>
+          b.state === 'JOB_STATE_QUEUED' ||
+          b.state === 'JOB_STATE_PENDING' ||
+          b.state === 'JOB_STATE_RUNNING' ||
+          (b.state === 'JOB_STATE_SUCCEEDED' && !b.importedAt)
+      ).length,
+    [batches]
+  );
 
   const approvedCount = useMemo(
     () =>
@@ -234,6 +299,123 @@ export default function App() {
     }
   };
 
+  const handleQueueBatch = async () => {
+    if (!studio.faceRef || studio.settings.modelId !== 'gemini-nano-banana-3') {
+      return;
+    }
+    const plan = buildSamplingPlan(
+      studio.buckets,
+      studio.samplingMode,
+      studio.totalTargetCount
+    );
+    if (plan.length === 0) return;
+
+    try {
+      setIsSubmittingBatch(true);
+      const slots = plan.map((task, idx) => ({
+        id: `batch-slot-${idx + 1}-${task.prompt.id}`,
+        slotNumber: idx + 1,
+        bucketId: task.bucketId,
+        bucketName: task.bucketName,
+        promptId: task.prompt.id,
+        promptTitle: task.prompt.title,
+        promptText: task.prompt.text,
+        captionText: buildTrainingCaption(task.prompt.text, studio.settings, ''),
+      }));
+
+      const created = await submitBatchJob({
+        settings: studio.settings,
+        exportSettings: studio.exportSettings,
+        batchUnitCost: studio.batchUnitCost,
+        slots,
+        faceRef: studio.faceRef,
+        bodyRef: studio.bodyRef,
+      });
+
+      setBatches((prev) => [created, ...prev]);
+      showToast(
+        'ok',
+        `Batch queued (${created.slotCount} imgs · ~${formatUsd(created.estimatedCost)}, 50% off). Check Batches anytime.`
+      );
+    } catch (err) {
+      showToast(
+        'err',
+        err instanceof Error ? err.message : 'Failed to queue batch job.'
+      );
+    } finally {
+      setIsSubmittingBatch(false);
+    }
+  };
+
+  const handleImportBatch = async (job: BatchJobSummary, saveAsSet: boolean) => {
+    try {
+      setBusyBatchId(job.id);
+      const result = await importBatchJob(job.id, {
+        saveAsSet,
+        setName: job.triggerWord || job.id,
+      });
+      await refreshBatches(false);
+
+      if (saveAsSet && result.savedSet) {
+        showToast(
+          'ok',
+          `Saved ${result.savedSet.savedCount} batch images to ${result.savedSet.relativePath}/`
+        );
+        return;
+      }
+
+      studio.applySavedSet(result.loaded);
+      const loadedMode = result.loaded.settings?.datasetMode ?? 'character';
+      const firstBucket = getStarterBuckets(loadedMode)[0];
+      if (firstBucket) setActiveLibraryBucketId(firstBucket.id);
+      setActiveBucketFilter('all');
+      setLightboxItemId(null);
+      setBatchesOpen(false);
+      showToast(
+        'ok',
+        `Loaded ${result.succeededCount} batch ${result.succeededCount === 1 ? 'image' : 'images'} into gallery${result.failedCount > 0 ? ` (${result.failedCount} failed)` : ''}.`
+      );
+    } catch (err) {
+      showToast(
+        'err',
+        err instanceof Error ? err.message : 'Failed to import batch results.'
+      );
+    } finally {
+      setBusyBatchId(null);
+    }
+  };
+
+  const handleCancelBatch = async (job: BatchJobSummary) => {
+    try {
+      setBusyBatchId(job.id);
+      const updated = await cancelBatchJob(job.id);
+      setBatches((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
+      showToast('ok', `Cancelled batch "${job.triggerWord || job.displayName}".`);
+    } catch (err) {
+      showToast(
+        'err',
+        err instanceof Error ? err.message : 'Failed to cancel batch job.'
+      );
+    } finally {
+      setBusyBatchId(null);
+    }
+  };
+
+  const handleDeleteBatch = async (job: BatchJobSummary) => {
+    try {
+      setBusyBatchId(job.id);
+      await deleteBatchJob(job.id);
+      setBatches((prev) => prev.filter((b) => b.id !== job.id));
+    } catch (err) {
+      showToast(
+        'err',
+        err instanceof Error ? err.message : 'Failed to remove batch record.'
+      );
+    } finally {
+      setBusyBatchId(null);
+    }
+  };
+
   const canSaveLocal =
     Boolean(studio.faceRef) ||
     studio.gallery.some((item) => item.status === 'done');
@@ -242,8 +424,13 @@ export default function App() {
     <div className="min-h-screen lg:h-screen bg-zinc-950 text-zinc-100 flex flex-col lg:overflow-hidden">
       <TopBar
         approvedCount={approvedCount}
+        batchBadgeCount={batchBadgeCount}
         isExporting={isExporting}
         onOpenSavedSets={() => setOpenModalOpen(true)}
+        onOpenBatches={() => {
+          setBatchesOpen(true);
+          void refreshBatches(true);
+        }}
         onOpenLibrary={() => setLibraryOpen(true)}
         onResetSession={() => {
           if (studio.gallery.length > 0 || studio.faceRef) {
@@ -296,13 +483,16 @@ export default function App() {
             plannedCount={studio.plannedCount}
             unitCost={studio.unitCost}
             estimatedTotalCost={studio.estimatedTotalCost}
+            estimatedBatchTotalCost={studio.estimatedBatchTotalCost}
             hasFaceRef={Boolean(studio.faceRef)}
             isGenerating={studio.isGeneratingBatch}
+            isSubmittingBatch={isSubmittingBatch}
             hasExistingGallery={studio.gallery.length > 0}
             onGenerate={(append) => {
               setActiveBucketFilter('all');
               void studio.generateDataset(append);
             }}
+            onQueueBatch={() => void handleQueueBatch()}
             onCancel={studio.cancelRemaining}
           />
         </aside>
@@ -448,6 +638,20 @@ export default function App() {
         isLoadingSet={isLoadingSet}
         onClose={() => setOpenModalOpen(false)}
         onSelectSet={(slug) => void handleOpenSavedSet(slug)}
+      />
+
+      {/* Nano Banana 3 Async Batch Jobs Modal */}
+      <BatchesModal
+        open={batchesOpen}
+        batches={batches}
+        isRefreshing={isRefreshingBatches}
+        busyJobId={busyBatchId}
+        onClose={() => setBatchesOpen(false)}
+        onRefresh={() => void refreshBatches(true)}
+        onImportToGallery={(job) => void handleImportBatch(job, false)}
+        onSaveAsSet={(job) => void handleImportBatch(job, true)}
+        onCancelJob={(job) => void handleCancelBatch(job)}
+        onDeleteJob={(job) => void handleDeleteBatch(job)}
       />
 
       {/* Name Set / Trigger Word Prompt Modal (when Trigger Word is blank) */}

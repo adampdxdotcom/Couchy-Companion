@@ -68,14 +68,21 @@ export function ModelSettingsPanel({
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`text-xs font-semibold ${
-                      active ? 'text-amber-200' : 'text-zinc-100'
-                    }`}
-                  >
-                    {model.name}
+                  <span className="inline-flex items-center gap-1.5 min-w-0">
+                    <span
+                      className={`text-xs font-semibold truncate ${
+                        active ? 'text-amber-200' : 'text-zinc-100'
+                      }`}
+                    >
+                      {model.name}
+                    </span>
+                    {model.supportsBatch && (
+                      <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 whitespace-nowrap">
+                        Batch 50%
+                      </span>
+                    )}
                   </span>
-                  <span className="text-[11px] font-mono tabular-nums text-zinc-400">
+                  <span className="text-[11px] font-mono tabular-nums text-zinc-400 shrink-0">
                     {formatUsd(model.pricePerImage['1K'])} / 1K
                   </span>
                 </div>

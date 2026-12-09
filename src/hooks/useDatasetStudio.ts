@@ -1,5 +1,10 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { getEffectiveSize, getUnitCost } from '../config/models';
+import {
+  getBatchUnitCost,
+  getEffectiveSize,
+  getUnitCost,
+  normalizeModelId,
+} from '../config/models';
 import {
   buildSamplingPlan,
   buildTrainingCaption,
@@ -72,7 +77,13 @@ export function useDatasetStudio() {
     [settings.modelId, settings.imageSize]
   );
 
+  const batchUnitCost = useMemo(
+    () => getBatchUnitCost(settings.modelId, settings.imageSize),
+    [settings.modelId, settings.imageSize]
+  );
+
   const estimatedTotalCost = plannedCount * unitCost;
+  const estimatedBatchTotalCost = plannedCount * batchUnitCost;
 
   // Run one slot request and stream its completed image or error straight into gallery state.
   const runCardSlot = useCallback(
@@ -348,9 +359,13 @@ export function useDatasetStudio() {
       setBodyRef(saved.bodyRef);
       if (saved.settings) {
         setSettings((prev) => {
+          const nextModel = normalizeModelId(
+            saved.settings.modelId ?? prev.modelId
+          );
           const next = {
             ...prev,
             ...saved.settings,
+            modelId: nextModel,
             datasetMode: saved.settings.datasetMode ?? 'character',
           };
           next.imageSize = getEffectiveSize(next.modelId, next.imageSize);
@@ -397,7 +412,9 @@ export function useDatasetStudio() {
     isGeneratingBatch,
     plannedCount,
     unitCost,
+    batchUnitCost,
     estimatedTotalCost,
+    estimatedBatchTotalCost,
     generateDataset,
     cancelRemaining,
     regenerateCard,

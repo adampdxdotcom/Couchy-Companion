@@ -1,9 +1,11 @@
-import { Download, FolderOpen, Library, RotateCcw } from 'lucide-react';
+import { Clock, Download, FolderOpen, Library, RotateCcw } from 'lucide-react';
 
 interface TopBarProps {
   approvedCount: number;
+  batchBadgeCount: number;
   isExporting: boolean;
   onOpenSavedSets: () => void;
+  onOpenBatches: () => void;
   onOpenLibrary: () => void;
   onResetSession: () => void;
   onExportZip: () => void;
@@ -11,12 +13,14 @@ interface TopBarProps {
 
 /**
  * Clean 3-zone darkroom studio top bar:
- * [Brand Wordmark] — [Open / Prompt Library / New Session] — [Download ZIP Primary Action]
+ * [Brand Wordmark] — [Open / Batches / Prompt Library / New Session] — [Download ZIP Primary Action]
  */
 export function TopBar({
   approvedCount,
+  batchBadgeCount,
   isExporting,
   onOpenSavedSets,
+  onOpenBatches,
   onOpenLibrary,
   onResetSession,
   onExportZip,
@@ -37,6 +41,19 @@ export function TopBar({
         >
           <FolderOpen className="w-4 h-4" />
           <span>Open</span>
+        </button>
+        <button
+          type="button"
+          onClick={onOpenBatches}
+          className="inline-flex items-center gap-1.5 py-1 border-b-2 border-transparent text-zinc-400 hover:text-zinc-200 hover:border-zinc-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <Clock className="w-4 h-4" />
+          <span>Batches</span>
+          {batchBadgeCount > 0 && (
+            <span className="px-1.5 py-0.25 rounded-md text-[10px] font-mono font-semibold tabular-nums bg-amber-500/20 text-amber-300 border border-amber-500/40">
+              {batchBadgeCount}
+            </span>
+          )}
         </button>
         <button
           type="button"

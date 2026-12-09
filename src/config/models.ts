@@ -1,4 +1,8 @@
-import type { AspectRatio, NanoBananaModelId, OutputSize } from '../types/dataset';
+import type {
+  AspectRatio,
+  NanoBananaModelId,
+  OutputSize,
+} from '../types/dataset';
 
 export interface ModelConfig {
   id: NanoBananaModelId;
@@ -6,33 +10,43 @@ export interface ModelConfig {
   shortName: string;
   description: string;
   supportedSizes: OutputSize[];
-  // Easily editable estimated USD rate per generated image by output size.
+  supportsBatch: boolean;
+  // Editable estimated all-in USD rate per generated image by output size.
   pricePerImage: Record<OutputSize, number>;
+  // Optional 50% off Batch API USD rate per image (Nano Banana 3).
+  batchPricePerImage?: Record<OutputSize, number>;
 }
 
 /**
  * Editable Nano Banana model & pricing configuration.
- * Update model IDs or per-image USD estimates here anytime.
+ * Nano Banana 3 rates use padded all-in estimates (base image + input/thinking tokens).
  */
 export const NANO_BANANA_MODELS: ModelConfig[] = [
   {
-    id: 'gemini-3.1-flash-lite-image',
-    name: 'Nano Banana Fast',
-    shortName: 'Fast (Standard)',
-    description: 'Rapid iteration & economical 1K dataset runs.',
-    supportedSizes: ['1K'],
+    id: 'gemini-nano-banana-3',
+    name: 'Nano Banana 3',
+    shortName: 'NB 3 (Recommended)',
+    description: 'Latest fidelity, 1K–4K output, and 50% off Batch mode.',
+    supportedSizes: ['1K', '2K', '4K'],
+    supportsBatch: true,
     pricePerImage: {
-      '1K': 0.025,
-      '2K': 0.025,
-      '4K': 0.025,
+      '1K': 0.04,
+      '2K': 0.06,
+      '4K': 0.12,
+    },
+    batchPricePerImage: {
+      '1K': 0.02,
+      '2K': 0.03,
+      '4K': 0.06,
     },
   },
   {
     id: 'gemini-nano-banana-2.1',
     name: 'Nano Banana 2.1',
-    shortName: 'NB 2.1 (Balanced)',
-    description: 'High identity fidelity with 1K, 2K, and 4K output.',
+    shortName: 'NB 2.1 (Classic)',
+    description: 'Proven identity fidelity with 1K, 2K, and 4K output.',
     supportedSizes: ['1K', '2K', '4K'],
+    supportsBatch: false,
     pricePerImage: {
       '1K': 0.04,
       '2K': 0.08,
@@ -45,6 +59,7 @@ export const NANO_BANANA_MODELS: ModelConfig[] = [
     shortName: 'Pro (Studio)',
     description: 'Maximum facial precision and lighting nuance up to 4K.',
     supportedSizes: ['1K', '2K', '4K'],
+    supportsBatch: false,
     pricePerImage: {
       '1K': 0.06,
       '2K': 0.12,
@@ -75,9 +90,21 @@ export const ASPECT_RATIO_OPTIONS: Array<{
   { value: '16:9', label: '16:9', hint: 'Wide' },
 ];
 
+// Gracefully migrate legacy/removed model IDs (e.g. Fast) to Nano Banana 3.
+export function normalizeModelId(raw: unknown): NanoBananaModelId {
+  if (
+    raw === 'gemini-nano-banana-3' ||
+    raw === 'gemini-nano-banana-2.1' ||
+    raw === 'gemini-3-pro-image'
+  ) {
+    return raw;
+  }
+  return 'gemini-nano-banana-3';
+}
+
 export function getModelConfig(modelId: NanoBananaModelId): ModelConfig {
   return (
-    NANO_BANANA_MODELS.find((m) => m.id === modelId) ?? NANO_BANANA_MODELS[1]
+    NANO_BANANA_MODELS.find((m) => m.id === modelId) ?? NANO_BANANA_MODELS[0]
   );
 }
 
@@ -96,6 +123,18 @@ export function getUnitCost(
   const model = getModelConfig(modelId);
   const size = getEffectiveSize(modelId, requestedSize);
   return model.pricePerImage[size];
+}
+
+export function getBatchUnitCost(
+  modelId: NanoBananaModelId,
+  requestedSize: OutputSize
+): number {
+  const model = getModelConfig(modelId);
+  const size = getEffectiveSize(modelId, requestedSize);
+  if (model.batchPricePerImage) {
+    return model.batchPricePerImage[size];
+  }
+  return model.pricePerImage[size] * 0.5;
 }
 
 export function getSizeMultiplierLabel(
