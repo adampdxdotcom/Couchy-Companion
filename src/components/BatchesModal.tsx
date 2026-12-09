@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import {
   CheckCircle2,
   Clock,
@@ -54,11 +55,21 @@ function renderStatusBadge(state: BatchJobState) {
       </span>
     );
   }
-  if (state === 'JOB_STATE_FAILED' || state === 'JOB_STATE_CANCELLED') {
+  if (
+    state === 'JOB_STATE_FAILED' ||
+    state === 'JOB_STATE_CANCELLED' ||
+    state === 'JOB_STATE_EXPIRED'
+  ) {
+    const label =
+      state === 'JOB_STATE_CANCELLED'
+        ? 'Cancelled'
+        : state === 'JOB_STATE_EXPIRED'
+          ? 'Expired'
+          : 'Failed';
     return (
       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-rose-500/10 border border-rose-500/30 text-rose-300">
         <XCircle className="w-3 h-3" />
-        {state === 'JOB_STATE_CANCELLED' ? 'Cancelled' : 'Failed'}
+        {label}
       </span>
     );
   }
@@ -91,6 +102,17 @@ export function BatchesModal({
   onCancelJob,
   onDeleteJob,
 }: BatchesModalProps) {
+  const hasActive = batches.some((b) => ACTIVE_STATES.has(b.state));
+
+  // Poll every 20s while the modal is open and any job is still running.
+  useEffect(() => {
+    if (!open || !hasActive) return;
+    const id = window.setInterval(() => {
+      onRefresh();
+    }, 20000);
+    return () => window.clearInterval(id);
+  }, [open, hasActive, onRefresh]);
+
   if (!open) return null;
 
   return (
@@ -196,7 +218,7 @@ export function BatchesModal({
                         <span className="text-amber-300/90">
                           ~{formatUsd(job.estimatedCost)}
                         </span>
-                        {typeof job.succeededCount === 'number' && (
+                        {!isActive && typeof job.succeededCount === 'number' && (
                           <span className="text-emerald-400/90">
                             {job.succeededCount}/{job.slotCount} ok
                           </span>
@@ -205,6 +227,50 @@ export function BatchesModal({
                           {formatRelativeTime(job.createdAt)}
                         </span>
                       </div>
+
+                      {/* Live batchStats progress bar when running/queued */}
+                      {isActive && (() => {
+                        const total = job.totalRequestCount || job.slotCount;
+                        const completed =
+                          (job.succeededCount ?? 0) + (job.failedCount ?? 0);
+                        const hasProgress = completed > 0 && total > 0;
+                        const pct = hasProgress
+                          ? Math.min(100, Math.round((completed / total) * 100))
+                          : 0;
+
+                        return (
+                          <div className="pt-1 space-y-1 max-w-sm">
+                            <div className="flex items-center justify-between text-[11px] text-zinc-400">
+                              <span>
+                                {hasProgress
+                                  ? `${completed} / ${total} processed${
+                                      job.failedCount
+                                        ? ` (${job.failedCount} failed)`
+                                        : ''
+                                    }`
+                                  : job.state === 'JOB_STATE_RUNNING'
+                                    ? 'Processing on Google batch workers...'
+                                    : 'Waiting in Google batch queue...'}
+                              </span>
+                              {hasProgress && (
+                                <span className="font-mono tabular-nums text-amber-300">
+                                  {pct}%
+                                </span>
+                              )}
+                            </div>
+                            <div className="h-1.5 rounded-full bg-zinc-950 border border-zinc-800 overflow-hidden">
+                              {hasProgress ? (
+                                <div
+                                  className="h-full bg-amber-500 rounded-full transition-all duration-500"
+                                  style={{ width: `${pct}%` }}
+                                />
+                              ) : (
+                                <div className="h-full w-1/3 bg-amber-500/45 rounded-full animate-pulse" />
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })()}
 
                       {job.errorMessage && (
                         <p className="text-[11px] text-rose-300 leading-snug line-clamp-2">

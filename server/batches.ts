@@ -36,6 +36,28 @@ const ACTIVE_STATES = new Set<BatchJobState>([
   'JOB_STATE_CANCELLING',
 ]);
 
+const SAFE_REMOTE_NAME_RE = /^[a-zA-Z0-9/_-]+$/;
+
+function normalizeBatchState(raw?: string): BatchJobState | undefined {
+  if (!raw) return undefined;
+  const map: Record<string, BatchJobState> = {
+    BATCH_STATE_UNSPECIFIED: 'JOB_STATE_UNSPECIFIED',
+    BATCH_STATE_PENDING: 'JOB_STATE_PENDING',
+    BATCH_STATE_RUNNING: 'JOB_STATE_RUNNING',
+    BATCH_STATE_SUCCEEDED: 'JOB_STATE_SUCCEEDED',
+    BATCH_STATE_FAILED: 'JOB_STATE_FAILED',
+    BATCH_STATE_CANCELLED: 'JOB_STATE_CANCELLED',
+    BATCH_STATE_EXPIRED: 'JOB_STATE_EXPIRED',
+  };
+  return (map[raw] ?? raw) as BatchJobState;
+}
+
+function parseOptionalCount(value: unknown): number | undefined {
+  if (value === undefined || value === null || value === '') return undefined;
+  const num = Number(value);
+  return Number.isFinite(num) && num >= 0 ? num : undefined;
+}
+
 function toSummary(job: StoredBatchJob): BatchJobSummary {
   return {
     id: job.id,
@@ -50,8 +72,10 @@ function toSummary(job: StoredBatchJob): BatchJobSummary {
     batchUnitCost: job.batchUnitCost,
     estimatedCost: job.estimatedCost,
     state: job.state,
+    totalRequestCount: job.totalRequestCount,
     succeededCount: job.succeededCount,
     failedCount: job.failedCount,
+    pendingCount: job.pendingCount,
     errorMessage: job.errorMessage,
     faceThumbUrl: job.faceRef?.fileName
       ? `/api/batches/${job.id}/files/${job.faceRef.fileName}`
@@ -63,20 +87,91 @@ function toSummary(job: StoredBatchJob): BatchJobSummary {
   };
 }
 
-function applyRemoteJobStatus(job: StoredBatchJob, remote: BatchJob): StoredBatchJob {
-  const nextState = (remote.state as BatchJobState) || job.state;
-  const succeeded = remote.completionStats?.successfulCount
-    ? Number(remote.completionStats.successfulCount)
-    : job.succeededCount;
-  const failed = remote.completionStats?.failedCount
-    ? Number(remote.completionStats.failedCount)
-    : job.failedCount;
+interface RawRestBatchOperation {
+  name?: string;
+  error?: { message?: string };
+  metadata?: {
+    state?: string;
+    batchStats?: {
+      requestCount?: string | number;
+      successfulRequestCount?: string | number;
+      failedRequestCount?: string | number;
+      pendingRequestCount?: string | number;
+    };
+    output?: {
+      responsesFile?: string;
+    };
+  };
+}
+
+// Query the Gemini Developer REST endpoint directly so metadata.batchStats isn't stripped by the SDK.
+async function fetchRemoteBatchStatus(
+  job: StoredBatchJob
+): Promise<StoredBatchJob> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey || !SAFE_REMOTE_NAME_RE.test(job.remoteName)) {
+    const ai = getGeminiClient();
+    const remote = await ai.batches.get({ name: job.remoteName });
+    return applyRemoteJobStatus(job, remote);
+  }
+
+  const normalizedName = job.remoteName.replace(/^\/+/, '');
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/${normalizedName}`,
+    {
+      method: 'GET',
+      headers: {
+        'x-goog-api-key': apiKey,
+        'User-Agent': 'aistudio-build',
+      },
+    }
+  );
+
+  if (!res.ok) {
+    // Fall back to the SDK client so standard error formatting applies.
+    const ai = getGeminiClient();
+    const remote = await ai.batches.get({ name: job.remoteName });
+    return applyRemoteJobStatus(job, remote);
+  }
+
+  const op = (await res.json()) as RawRestBatchOperation;
+  const stats = op.metadata?.batchStats;
+  const nextState = normalizeBatchState(op.metadata?.state) || job.state;
+  const totalRequestCount =
+    parseOptionalCount(stats?.requestCount) ?? job.totalRequestCount;
+  const succeededCount =
+    parseOptionalCount(stats?.successfulRequestCount) ?? job.succeededCount;
+  const failedCount =
+    parseOptionalCount(stats?.failedRequestCount) ?? job.failedCount;
+  const pendingCount =
+    parseOptionalCount(stats?.pendingRequestCount) ?? job.pendingCount;
 
   return {
     ...job,
     state: nextState,
-    succeededCount: Number.isFinite(succeeded) ? succeeded : undefined,
-    failedCount: Number.isFinite(failed) ? failed : undefined,
+    totalRequestCount,
+    succeededCount,
+    failedCount,
+    pendingCount,
+    errorMessage: op.error?.message || job.errorMessage,
+    outputFileName: op.metadata?.output?.responsesFile || job.outputFileName,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+function applyRemoteJobStatus(job: StoredBatchJob, remote: BatchJob): StoredBatchJob {
+  const nextState = normalizeBatchState(remote.state) || job.state;
+  const succeeded =
+    parseOptionalCount(remote.completionStats?.successfulCount) ??
+    job.succeededCount;
+  const failed =
+    parseOptionalCount(remote.completionStats?.failedCount) ?? job.failedCount;
+
+  return {
+    ...job,
+    state: nextState,
+    succeededCount: succeeded,
+    failedCount: failed,
     errorMessage: remote.error?.message || job.errorMessage,
     outputFileName: remote.dest?.fileName || job.outputFileName,
     updatedAt: new Date().toISOString(),
@@ -267,14 +362,12 @@ export async function listBatches(refreshActive = false): Promise<BatchJobSummar
   }
 
   let changed = false;
-  const ai = getGeminiClient();
   const updated = await Promise.all(
     jobs.map(async (job) => {
       if (!ACTIVE_STATES.has(job.state)) return job;
       try {
-        const remote = await ai.batches.get({ name: job.remoteName });
         changed = true;
-        return applyRemoteJobStatus(job, remote);
+        return await fetchRemoteBatchStatus(job);
       } catch {
         return job;
       }
@@ -292,9 +385,7 @@ export async function refreshSingleBatch(localId: string): Promise<BatchJobSumma
   const job = jobs.find((j) => j.id === localId);
   if (!job) return null;
 
-  const ai = getGeminiClient();
-  const remote = await ai.batches.get({ name: job.remoteName });
-  const next = applyRemoteJobStatus(job, remote);
+  const next = await fetchRemoteBatchStatus(job);
   await upsertBatchJob(next);
   return toSummary(next);
 }

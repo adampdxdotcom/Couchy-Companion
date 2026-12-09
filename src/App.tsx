@@ -80,6 +80,10 @@ export default function App() {
     }
   }, []);
 
+  const handleRefreshBatches = useCallback(() => {
+    void refreshBatches(true);
+  }, [refreshBatches]);
+
   useEffect(() => {
     void refreshBatches(false);
   }, [refreshBatches]);
@@ -647,7 +651,7 @@ export default function App() {
         isRefreshing={isRefreshingBatches}
         busyJobId={busyBatchId}
         onClose={() => setBatchesOpen(false)}
-        onRefresh={() => void refreshBatches(true)}
+        onRefresh={handleRefreshBatches}
         onImportToGallery={(job) => void handleImportBatch(job, false)}
         onSaveAsSet={(job) => void handleImportBatch(job, true)}
         onCancelJob={(job) => void handleCancelBatch(job)}

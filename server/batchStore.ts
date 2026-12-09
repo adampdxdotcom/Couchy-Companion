@@ -38,8 +38,10 @@ export interface StoredBatchJob {
   batchUnitCost: number;
   estimatedCost: number;
   state: BatchJobState;
+  totalRequestCount?: number;
   succeededCount?: number;
   failedCount?: number;
+  pendingCount?: number;
   errorMessage?: string;
   outputFileName?: string;
   createdAt: string;

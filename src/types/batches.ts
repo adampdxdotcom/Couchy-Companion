@@ -16,7 +16,8 @@ export type BatchJobState =
   | 'JOB_STATE_FAILED'
   | 'JOB_STATE_CANCELLING'
   | 'JOB_STATE_CANCELLED'
-  | 'JOB_STATE_PAUSED';
+  | 'JOB_STATE_PAUSED'
+  | 'JOB_STATE_EXPIRED';
 
 export interface BatchSlotPlan {
   id: string;
@@ -42,8 +43,10 @@ export interface BatchJobSummary {
   batchUnitCost: number;
   estimatedCost: number;
   state: BatchJobState;
+  totalRequestCount?: number;
   succeededCount?: number;
   failedCount?: number;
+  pendingCount?: number;
   errorMessage?: string;
   faceThumbUrl: string | null;
   createdAt: string;
