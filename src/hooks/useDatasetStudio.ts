@@ -94,24 +94,6 @@ export function useDatasetStudio() {
     });
   }, []);
 
-  const plannedCount = useMemo(
-    () => getPlannedImageCount(buckets, samplingMode, totalTargetCount),
-    [buckets, samplingMode, totalTargetCount]
-  );
-
-  const unitCost = useMemo(
-    () => getUnitCost(settings.modelId, settings.imageSize),
-    [settings.modelId, settings.imageSize]
-  );
-
-  const batchUnitCost = useMemo(
-    () => getBatchUnitCost(settings.modelId, settings.imageSize),
-    [settings.modelId, settings.imageSize]
-  );
-
-  const estimatedTotalCost = plannedCount * unitCost;
-  const estimatedBatchTotalCost = plannedCount * batchUnitCost;
-
   // Record prompt IDs that failed generation so future swaps/appends never reuse them.
   const recordFailedPromptIds = useCallback(
     (ids: string[]) => {
@@ -145,6 +127,32 @@ export function useDatasetStudio() {
     },
     [failedPromptIds, gallery]
   );
+
+  const hasEstablishedSet = gallery.length > 0 || Boolean(activeSetSlug);
+
+  const plannedCount = useMemo(
+    () =>
+      getPlannedImageCount(
+        buckets,
+        samplingMode,
+        totalTargetCount,
+        hasEstablishedSet ? getExcludedPromptIds() : undefined
+      ),
+    [buckets, samplingMode, totalTargetCount, hasEstablishedSet, getExcludedPromptIds]
+  );
+
+  const unitCost = useMemo(
+    () => getUnitCost(settings.modelId, settings.imageSize),
+    [settings.modelId, settings.imageSize]
+  );
+
+  const batchUnitCost = useMemo(
+    () => getBatchUnitCost(settings.modelId, settings.imageSize),
+    [settings.modelId, settings.imageSize]
+  );
+
+  const estimatedTotalCost = plannedCount * unitCost;
+  const estimatedBatchTotalCost = plannedCount * batchUnitCost;
 
   // Run one slot request and stream its completed image or error straight into gallery state.
   const runCardSlot = useCallback(
@@ -715,6 +723,8 @@ export function useDatasetStudio() {
     applySavedAssets,
     gallery,
     failedPromptIds,
+    hasEstablishedSet,
+    getExcludedPromptIds,
     isGeneratingBatch,
     plannedCount,
     unitCost,

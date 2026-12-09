@@ -1,4 +1,4 @@
-import { Clock, Play, Square } from 'lucide-react';
+import { Clock, Play, Plus, Square } from 'lucide-react';
 import { DATASET_MODE_META } from '../config/datasetModes';
 import {
   formatUsd,
@@ -24,6 +24,7 @@ interface CostEstimateBoxProps {
 
 /**
  * Step 4: Sticky Cost Transparency Box + Live Generate & NB3 50%-off Batch trigger.
+ * Once a set/gallery is established, both actions add unused frames instead of replacing.
  */
 export function CostEstimateBox({
   settings,
@@ -43,6 +44,22 @@ export function CostEstimateBox({
   const modeMeta = DATASET_MODE_META[settings.datasetMode];
   const canGenerate =
     hasFaceRef && plannedCount > 0 && !isGenerating && !isSubmittingBatch;
+
+  const primaryLabel = !hasFaceRef
+    ? modeMeta.missingRefCta
+    : plannedCount === 0
+      ? hasExistingGallery
+        ? 'All Enabled Prompts Used'
+        : 'Select at Least 1 Prompt'
+      : hasExistingGallery
+        ? `Add ${plannedCount} More ${plannedCount === 1 ? 'Image' : 'Images'}`
+        : `Generate Dataset (${plannedCount})`;
+
+  const batchLabel = isSubmittingBatch
+    ? 'Queueing Batch...'
+    : hasExistingGallery
+      ? `Queue ${plannedCount} More as Batch · ~${formatUsd(estimatedBatchTotalCost)} · 50% off`
+      : `Queue Batch (${plannedCount}) · ~${formatUsd(estimatedBatchTotalCost)} · 50% off`;
 
   return (
     <div className="p-4 bg-zinc-900 border-t border-zinc-800/80 space-y-3 shrink-0">
@@ -70,13 +87,15 @@ export function CostEstimateBox({
 
         <p className="text-[11px] text-zinc-500 leading-snug">
           Padded all-in estimate.{' '}
-          {model.supportsBatch
-            ? 'Use Batch below for 50% off async background runs.'
-            : 'Each image runs as an isolated API request.'}
+          {hasExistingGallery
+            ? 'Adds only unused prompts to this set.'
+            : model.supportsBatch
+              ? 'Use Batch below for 50% off async background runs.'
+              : 'Each image runs as an isolated API request.'}
         </p>
       </div>
 
-      {/* Primary Action */}
+      {/* Primary Actions */}
       {isGenerating ? (
         <button
           type="button"
@@ -91,19 +110,15 @@ export function CostEstimateBox({
           <button
             type="button"
             disabled={!canGenerate}
-            onClick={() => onGenerate(false)}
+            onClick={() => onGenerate(hasExistingGallery)}
             className="w-full py-2.5 px-4 rounded-lg text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-zinc-950 disabled:opacity-50 disabled:cursor-not-allowed transition-colors inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
           >
-            <Play className="w-3.5 h-3.5 fill-current" />
-            <span>
-              {!hasFaceRef
-                ? modeMeta.missingRefCta
-                : plannedCount === 0
-                  ? 'Select at Least 1 Prompt'
-                  : hasExistingGallery
-                    ? `Generate New Batch (${plannedCount})`
-                    : `Generate Dataset (${plannedCount})`}
-            </span>
+            {hasExistingGallery ? (
+              <Plus className="w-4 h-4 stroke-[2.5]" />
+            ) : (
+              <Play className="w-3.5 h-3.5 fill-current" />
+            )}
+            <span>{primaryLabel}</span>
           </button>
 
           {/* Async 50%-off Batch API trigger — visible only for Nano Banana 3 */}
@@ -112,25 +127,15 @@ export function CostEstimateBox({
               type="button"
               disabled={!canGenerate}
               onClick={onQueueBatch}
-              title="Submit to Gemini Batch API for 50% off (async turnaround: minutes to 24h)"
+              title={
+                hasExistingGallery
+                  ? 'Submit unused prompts to Gemini Batch API for 50% off and merge results into this set'
+                  : 'Submit to Gemini Batch API for 50% off (async turnaround: minutes to 24h)'
+              }
               className="w-full py-2 px-3 rounded-lg text-xs font-medium bg-amber-500/10 border border-amber-500/40 text-amber-200 hover:bg-amber-500/15 hover:border-amber-400/60 disabled:opacity-45 disabled:cursor-not-allowed transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
               <Clock className="w-3.5 h-3.5 shrink-0" />
-              <span className="font-mono tabular-nums">
-                {isSubmittingBatch
-                  ? 'Queueing Batch...'
-                  : `Queue Batch (${plannedCount}) · ~${formatUsd(estimatedBatchTotalCost)} · 50% off`}
-              </span>
-            </button>
-          )}
-
-          {hasExistingGallery && canGenerate && (
-            <button
-              type="button"
-              onClick={() => onGenerate(true)}
-              className="w-full py-1.5 px-3 rounded-lg text-xs font-medium bg-zinc-950 border border-zinc-800 text-zinc-200 hover:border-zinc-700 transition-colors cursor-pointer"
-            >
-              Add {plannedCount} More to Current Gallery
+              <span className="font-mono tabular-nums">{batchLabel}</span>
             </button>
           )}
         </div>

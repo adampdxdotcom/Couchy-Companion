@@ -379,17 +379,49 @@ export default function App() {
     if (!studio.faceRef || studio.settings.modelId !== 'gemini-nano-banana-3') {
       return;
     }
+
+    const targetSlug = studio.activeSetSlug || undefined;
+    // Exclude prompts already in the active gallery, previously failed, or in still-running batches for this set.
+    let excluded: Set<string> | undefined;
+    if (studio.hasEstablishedSet) {
+      const pendingBatchPromptIds: string[] = [];
+      for (const job of batches) {
+        const isActiveJob =
+          job.state === 'JOB_STATE_UNSPECIFIED' ||
+          job.state === 'JOB_STATE_QUEUED' ||
+          job.state === 'JOB_STATE_PENDING' ||
+          job.state === 'JOB_STATE_RUNNING';
+        if (
+          isActiveJob &&
+          targetSlug &&
+          job.targetSetSlug === targetSlug &&
+          Array.isArray(job.promptIds)
+        ) {
+          pendingBatchPromptIds.push(...job.promptIds);
+        }
+      }
+      excluded = studio.getExcludedPromptIds(pendingBatchPromptIds);
+    }
+
     const plan = buildSamplingPlan(
       studio.buckets,
       studio.samplingMode,
-      studio.totalTargetCount
+      studio.totalTargetCount,
+      excluded
     );
-    if (plan.length === 0) return;
+    if (plan.length === 0) {
+      showToast(
+        'err',
+        'No unused prompts left — every enabled prompt has already been used, failed, or queued for this set.'
+      );
+      return;
+    }
 
     try {
       setIsSubmittingBatch(true);
+      const batchRunTag = Date.now().toString(36);
       const slots = plan.map((task, idx) => ({
-        id: `batch-slot-${idx + 1}-${task.prompt.id}`,
+        id: `batch-slot-${batchRunTag}-${idx + 1}-${task.prompt.id}`,
         slotNumber: idx + 1,
         bucketId: task.bucketId,
         bucketName: task.bucketName,
@@ -400,6 +432,7 @@ export default function App() {
       }));
 
       const created = await submitBatchJob({
+        targetSetSlug: targetSlug,
         settings: studio.settings,
         exportSettings: studio.exportSettings,
         batchUnitCost: studio.batchUnitCost,
@@ -411,7 +444,9 @@ export default function App() {
       setBatches((prev) => [created, ...prev]);
       showToast(
         'ok',
-        `Batch queued (${created.slotCount} imgs · ~${formatUsd(created.estimatedCost)}, 50% off). Check Batches anytime.`
+        targetSlug
+          ? `Queued +${created.slotCount} imgs for "${targetSlug}" (~${formatUsd(created.estimatedCost)}, 50% off).`
+          : `Batch queued (${created.slotCount} imgs · ~${formatUsd(created.estimatedCost)}, 50% off). Check Batches anytime.`
       );
     } catch (err) {
       showToast(
@@ -433,14 +468,18 @@ export default function App() {
       await refreshBatches(false);
 
       if (saveAsSet && result.savedSet) {
+        void refreshExistingSets();
         showToast(
           'ok',
-          `Saved ${result.savedSet.savedCount} batch images to ${result.savedSet.relativePath}/`
+          job.targetSetSlug === result.savedSet.slug
+            ? `Merged +${result.succeededCount} batch ${result.succeededCount === 1 ? 'image' : 'images'} into ${result.savedSet.relativePath}/ (${result.savedSet.savedCount} total).`
+            : `Saved ${result.savedSet.savedCount} batch images to ${result.savedSet.relativePath}/`
         );
         return;
       }
 
       studio.applySavedSet(result.loaded);
+      void refreshExistingSets();
       const loadedMode = result.loaded.settings?.datasetMode ?? 'character';
       const firstBucket = getStarterBuckets(loadedMode)[0];
       if (firstBucket) setActiveLibraryBucketId(firstBucket.id);
@@ -449,7 +488,9 @@ export default function App() {
       setBatchesOpen(false);
       showToast(
         'ok',
-        `Loaded ${result.succeededCount} batch ${result.succeededCount === 1 ? 'image' : 'images'} into gallery${result.failedCount > 0 ? ` (${result.failedCount} failed)` : ''}.`
+        job.targetSetSlug
+          ? `Merged +${result.succeededCount} batch ${result.succeededCount === 1 ? 'image' : 'images'} into "${result.loaded.slug}"${result.failedCount > 0 ? ` (${result.failedCount} failed)` : ''}.`
+          : `Loaded ${result.succeededCount} batch ${result.succeededCount === 1 ? 'image' : 'images'} into gallery${result.failedCount > 0 ? ` (${result.failedCount} failed)` : ''}.`
       );
     } catch (err) {
       showToast(
@@ -603,7 +644,7 @@ export default function App() {
             hasFaceRef={Boolean(studio.faceRef)}
             isGenerating={studio.isGeneratingBatch}
             isSubmittingBatch={isSubmittingBatch}
-            hasExistingGallery={studio.gallery.length > 0}
+            hasExistingGallery={studio.hasEstablishedSet}
             onGenerate={(append) => void handleGenerate(append)}
             onQueueBatch={() => void handleQueueBatch()}
             onCancel={studio.cancelRemaining}

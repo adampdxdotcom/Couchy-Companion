@@ -277,11 +277,17 @@ export function BatchesModal({
                           {job.errorMessage}
                         </p>
                       )}
-                      {job.savedSetSlug && (
+                      {job.savedSetSlug ? (
                         <p className="text-[11px] text-emerald-400/80">
-                          Saved to data/sets/{job.savedSetSlug}/
+                          {job.targetSetSlug === job.savedSetSlug
+                            ? `Merged into data/sets/${job.savedSetSlug}/`
+                            : `Saved to data/sets/${job.savedSetSlug}/`}
                         </p>
-                      )}
+                      ) : job.targetSetSlug ? (
+                        <p className="text-[11px] text-amber-300/80">
+                          Adds to data/sets/{job.targetSetSlug}/
+                        </p>
+                      ) : null}
                     </div>
                   </div>
 
@@ -300,17 +306,23 @@ export function BatchesModal({
                           ) : (
                             <Download className="w-3.5 h-3.5" />
                           )}
-                          <span>Load Gallery</span>
+                          <span>
+                            {job.targetSetSlug ? 'Merge & Open' : 'Load Gallery'}
+                          </span>
                         </button>
                         <button
                           type="button"
                           disabled={isBusy}
                           onClick={() => onSaveAsSet(job)}
-                          title="Download results and save straight to data/sets/"
+                          title={
+                            job.targetSetSlug
+                              ? `Merge results into data/sets/${job.targetSetSlug}/ without opening`
+                              : 'Download results and save straight to data/sets/'
+                          }
                           className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-zinc-950 border border-zinc-800 text-zinc-200 hover:border-zinc-700 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
                         >
                           <HardDrive className="w-3.5 h-3.5" />
-                          <span>Save Set</span>
+                          <span>{job.targetSetSlug ? 'Merge Set' : 'Save Set'}</span>
                         </button>
                       </>
                     )}

@@ -38,6 +38,7 @@ export async function fetchBatches(refresh = false): Promise<BatchJobSummary[]> 
 }
 
 export async function submitBatchJob(input: {
+  targetSetSlug?: string | null;
   settings: GenerationSettings;
   exportSettings: ExportSettings;
   batchUnitCost: number;
@@ -49,6 +50,7 @@ export async function submitBatchJob(input: {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
+      targetSetSlug: input.targetSetSlug || undefined,
       settings: input.settings,
       exportSettings: input.exportSettings,
       batchUnitCost: input.batchUnitCost,

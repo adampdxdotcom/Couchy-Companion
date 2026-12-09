@@ -48,6 +48,7 @@ export interface StoredBatchJob {
   updatedAt: string;
   importedAt?: string;
   savedSetSlug?: string;
+  targetSetSlug?: string;
   settings: Record<string, unknown>;
   exportSettings: Record<string, unknown>;
   faceRef: StoredBatchRefMeta | null;

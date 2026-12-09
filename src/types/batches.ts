@@ -53,10 +53,13 @@ export interface BatchJobSummary {
   updatedAt: string;
   importedAt?: string;
   savedSetSlug?: string;
+  targetSetSlug?: string;
+  promptIds?: string[];
 }
 
 export interface SubmitBatchRequest {
   displayName?: string;
+  targetSetSlug?: string;
   settings: GenerationSettings;
   exportSettings: ExportSettings;
   batchUnitCost: number;

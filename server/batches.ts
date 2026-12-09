@@ -27,6 +27,7 @@ import {
 } from './batchStore.ts';
 import {
   findAvailableSetSlug,
+  loadSavedSet,
   sanitizeSetSlug,
   saveSetToDisk,
 } from './sets.ts';
@@ -88,6 +89,8 @@ function toSummary(job: StoredBatchJob): BatchJobSummary {
     updatedAt: job.updatedAt,
     importedAt: job.importedAt,
     savedSetSlug: job.savedSetSlug,
+    targetSetSlug: job.targetSetSlug,
+    promptIds: job.slots.map((s) => s.promptId),
   };
 }
 
@@ -296,9 +299,16 @@ export async function submitNanoBanana3Batch(
   }
 
   const triggerWord = (body.exportSettings?.triggerWord || '').trim();
+  const targetSetSlug = body.targetSetSlug
+    ? sanitizeSetSlug(body.targetSetSlug) || undefined
+    : undefined;
   const displayName =
     body.displayName?.trim() ||
-    (triggerWord ? `${triggerWord} (${body.slots.length} imgs)` : `NB3 Batch (${body.slots.length} imgs)`);
+    (targetSetSlug
+      ? `${triggerWord || targetSetSlug} (+${body.slots.length} imgs)`
+      : triggerWord
+        ? `${triggerWord} (${body.slots.length} imgs)`
+        : `NB3 Batch (${body.slots.length} imgs)`);
 
   const created = await ai.batches.create({
     model: 'gemini-nano-banana-3',
@@ -345,6 +355,7 @@ export async function submitNanoBanana3Batch(
     outputFileName: created.dest?.fileName,
     createdAt: now,
     updatedAt: now,
+    targetSetSlug,
     settings: body.settings as unknown as Record<string, unknown>,
     exportSettings: body.exportSettings as unknown as Record<string, unknown>,
     faceRef: faceRefMeta,
@@ -601,11 +612,101 @@ export async function importBatchResults(
   }
 
   const completedGallery = gallery.filter((g) => g.status === 'done');
+  const failedSlots = gallery.filter((g) => g.status === 'error');
   const failedPromptIds = Array.from(
-    new Set(
-      gallery.filter((g) => g.status === 'error').map((g) => g.promptId)
-    )
+    new Set(failedSlots.map((g) => g.promptId))
   );
+
+  // If this batch targeted an established set on disk, merge results additively into it.
+  const existingTargetSet = refreshed.targetSetSlug
+    ? await loadSavedSet(refreshed.targetSetSlug)
+    : null;
+
+  if (existingTargetSet) {
+    const existingIds = new Set(existingTargetSet.gallery.map((g) => g.id));
+    const newCompleted = completedGallery.filter((g) => !existingIds.has(g.id));
+    const mergedCompleted = [...existingTargetSet.gallery, ...newCompleted].map(
+      (item, idx) => ({ ...item, slotNumber: idx + 1 })
+    );
+    const mergedFailedIds = Array.from(
+      new Set([
+        ...(existingTargetSet.failedPromptIds ?? []),
+        ...failedPromptIds,
+      ])
+    );
+
+    const saved = await saveSetToDisk({
+      setName: existingTargetSet.slug,
+      triggerWord: existingTargetSet.triggerWord || refreshed.triggerWord || '',
+      allowOverwrite: true,
+      settings: existingTargetSet.settings || refreshed.settings,
+      exportSettings: existingTargetSet.exportSettings || refreshed.exportSettings,
+      faceRef: existingTargetSet.faceRef || restoredFace,
+      bodyRef: existingTargetSet.bodyRef || restoredBody,
+      gallery: mergedCompleted,
+      failedPromptIds: mergedFailedIds,
+    });
+
+    const savedSetInfo = {
+      slug: saved.slug,
+      savedCount: saved.savedCount,
+      relativePath: saved.relativePath,
+    };
+
+    const hydratedCompleted = mergedCompleted.map((item) =>
+      saved.imageUrls[item.id]
+        ? { ...item, status: 'done' as const, imageDataUrl: saved.imageUrls[item.id] }
+        : { ...item, status: 'done' as const }
+    );
+    const hydratedFailed = failedSlots.map((slot, idx) => ({
+      ...slot,
+      slotNumber: hydratedCompleted.length + idx + 1,
+    }));
+
+    const mergedFaceRef =
+      saved.faceRef && (existingTargetSet.faceRef || restoredFace)
+        ? {
+            ...(existingTargetSet.faceRef || restoredFace)!,
+            setRef: saved.faceRef.setRef,
+            dataUrl: saved.faceRef.dataUrl,
+          }
+        : existingTargetSet.faceRef || restoredFace;
+    const mergedBodyRef =
+      saved.bodyRef && (existingTargetSet.bodyRef || restoredBody)
+        ? {
+            ...(existingTargetSet.bodyRef || restoredBody)!,
+            setRef: saved.bodyRef.setRef,
+            dataUrl: saved.bodyRef.dataUrl,
+          }
+        : existingTargetSet.bodyRef || restoredBody;
+
+    await upsertBatchJob({
+      ...refreshed,
+      succeededCount,
+      failedCount,
+      importedAt: new Date().toISOString(),
+      savedSetSlug: saved.slug,
+    });
+
+    return {
+      loaded: {
+        slug: saved.slug,
+        triggerWord: existingTargetSet.triggerWord || refreshed.triggerWord,
+        savedAt: saved.savedAt,
+        settings: existingTargetSet.settings || refreshed.settings,
+        exportSettings:
+          existingTargetSet.exportSettings || refreshed.exportSettings,
+        faceRef: mergedFaceRef,
+        bodyRef: mergedBodyRef,
+        gallery: [...hydratedCompleted, ...hydratedFailed],
+        failedPromptIds: mergedFailedIds,
+      },
+      savedSet: savedSetInfo,
+      succeededCount,
+      failedCount,
+    };
+  }
+
   const pad = (n: number) => String(n).padStart(2, '0');
   const nowDate = new Date();
   const draftStamp = `${nowDate.getFullYear()}${pad(nowDate.getMonth() + 1)}${pad(nowDate.getDate())}-${pad(nowDate.getHours())}${pad(nowDate.getMinutes())}${pad(nowDate.getSeconds())}`;

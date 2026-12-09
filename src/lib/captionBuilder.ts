@@ -75,31 +75,36 @@ function shuffleArray<T>(items: T[]): T[] {
 
 /**
  * Computes total planned image count for live cost estimation.
+ * When excludePromptIds is provided, counts only remaining unused prompts.
  */
 export function getPlannedImageCount(
   buckets: PromptBucket[],
   samplingMode: SamplingMode,
-  totalTargetCount: number
+  totalTargetCount: number,
+  excludePromptIds?: Set<string>
 ): number {
+  const isAvailable = (p: PromptItem) =>
+    p.enabled && !(excludePromptIds && excludePromptIds.has(p.id));
+
   if (samplingMode === 'manual') {
     return buckets.reduce(
       (sum, bucket) =>
-        sum + bucket.prompts.filter((p) => p.enabled && p.pinned).length,
+        sum + bucket.prompts.filter((p) => isAvailable(p) && p.pinned).length,
       0
     );
   }
 
   if (samplingMode === 'total') {
-    const totalEnabled = buckets.reduce(
-      (sum, bucket) => sum + bucket.prompts.filter((p) => p.enabled).length,
+    const totalAvailable = buckets.reduce(
+      (sum, bucket) => sum + bucket.prompts.filter(isAvailable).length,
       0
     );
-    return Math.min(Math.max(0, totalTargetCount), totalEnabled);
+    return Math.min(Math.max(0, totalTargetCount), totalAvailable);
   }
 
   return buckets.reduce((sum, bucket) => {
-    const enabledCount = bucket.prompts.filter((p) => p.enabled).length;
-    return sum + Math.min(Math.max(0, bucket.count), enabledCount);
+    const availableCount = bucket.prompts.filter(isAvailable).length;
+    return sum + Math.min(Math.max(0, bucket.count), availableCount);
   }, 0);
 }
 
