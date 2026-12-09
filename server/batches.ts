@@ -596,31 +596,73 @@ export async function importBatchResults(
     }
   }
 
+  const completedGallery = gallery.filter((g) => g.status === 'done');
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const nowDate = new Date();
+  const draftStamp = `${nowDate.getFullYear()}${pad(nowDate.getMonth() + 1)}${pad(nowDate.getDate())}-${pad(nowDate.getHours())}${pad(nowDate.getMinutes())}${pad(nowDate.getSeconds())}`;
+  const targetSetName =
+    options.setName?.trim() ||
+    refreshed.triggerWord ||
+    refreshed.savedSetSlug ||
+    `untitled-${draftStamp}`;
+
   let savedSetInfo:
     | { slug: string; savedCount: number; relativePath: string }
     | undefined;
+  let diskImageUrls: Record<string, string> = {};
+  type RestoredBatchRef = {
+    uploadId: string;
+    setRef?: { slug: string; fileName: string };
+    dataUrl: string;
+    mimeType: string;
+    fileName: string;
+    width: number;
+    height: number;
+  };
+  let diskFaceRef: RestoredBatchRef | null = restoredFace;
+  let diskBodyRef: RestoredBatchRef | null = restoredBody;
 
-  if (options.saveAsSet) {
-    const targetName =
-      options.setName?.trim() || refreshed.triggerWord || refreshed.id;
+  // Auto-save completed batch frames to data/sets/<slug>/ so browser memory stays light.
+  if (completedGallery.length > 0) {
     const saved = await saveSetToDisk({
-      setName: targetName,
-      triggerWord: refreshed.triggerWord || targetName,
+      setName: targetSetName,
+      triggerWord: refreshed.triggerWord || '',
       settings: refreshed.settings,
       exportSettings: {
         ...refreshed.exportSettings,
-        triggerWord: refreshed.triggerWord || targetName,
+        triggerWord: refreshed.triggerWord || '',
       },
       faceRef: restoredFace,
       bodyRef: restoredBody,
-      gallery: gallery.filter((g) => g.status === 'done'),
+      gallery: completedGallery,
     });
     savedSetInfo = {
       slug: saved.slug,
       savedCount: saved.savedCount,
       relativePath: saved.relativePath,
     };
+    diskImageUrls = saved.imageUrls;
+    if (saved.faceRef && restoredFace) {
+      diskFaceRef = {
+        ...restoredFace,
+        setRef: saved.faceRef.setRef,
+        dataUrl: saved.faceRef.dataUrl,
+      };
+    }
+    if (saved.bodyRef && restoredBody) {
+      diskBodyRef = {
+        ...restoredBody,
+        setRef: saved.bodyRef.setRef,
+        dataUrl: saved.bodyRef.dataUrl,
+      };
+    }
   }
+
+  const hydratedGallery = gallery.map((item) =>
+    item.status === 'done' && diskImageUrls[item.id]
+      ? { ...item, imageDataUrl: diskImageUrls[item.id] }
+      : item
+  );
 
   await upsertBatchJob({
     ...refreshed,
@@ -637,9 +679,9 @@ export async function importBatchResults(
       savedAt: refreshed.updatedAt,
       settings: refreshed.settings,
       exportSettings: refreshed.exportSettings,
-      faceRef: restoredFace,
-      bodyRef: restoredBody,
-      gallery,
+      faceRef: diskFaceRef,
+      bodyRef: diskBodyRef,
+      gallery: hydratedGallery,
     },
     savedSet: savedSetInfo,
     succeededCount,

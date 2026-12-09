@@ -204,9 +204,14 @@ export default function App() {
         studio.setExportSettings(nextExportSettings);
       }
 
+      const previousDraft = studio.activeSetSlug?.startsWith('untitled-')
+        ? studio.activeSetSlug
+        : undefined;
+
       const saved = await saveLocalSet({
         setName: trimmedName,
         triggerWord: trimmedName,
+        previousDraftSlug: previousDraft,
         settings: studio.settings,
         exportSettings: nextExportSettings,
         faceRef: studio.faceRef,
@@ -214,10 +219,13 @@ export default function App() {
         gallery: studio.gallery,
       });
 
+      studio.applySavedAssets(saved);
       setNameModalMode(null);
       showToast(
         'ok',
-        `Saved ${saved.savedCount} ${saved.savedCount === 1 ? 'image' : 'images'} to ${saved.relativePath}/`
+        previousDraft && previousDraft !== saved.slug
+          ? `Moved draft to ${saved.relativePath}/ (${saved.savedCount} ${saved.savedCount === 1 ? 'image' : 'images'}).`
+          : `Saved ${saved.savedCount} ${saved.savedCount === 1 ? 'image' : 'images'} to ${saved.relativePath}/`
       );
     } catch (err) {
       showToast(
@@ -511,6 +519,9 @@ export default function App() {
             canSaveLocal={canSaveLocal}
             isSavingLocal={isSavingLocal}
             isExportingFizgig={isExportingFizgig}
+            activeSetSlug={studio.activeSetSlug}
+            autoSaveStatus={studio.autoSaveStatus}
+            autoSaveError={studio.autoSaveError}
             exportSettings={studio.exportSettings}
             onBucketFilterChange={setActiveBucketFilter}
             onSelectAll={() => studio.setAllIncluded(true, activeBucketFilter)}

@@ -45,15 +45,26 @@ function compactRefForSave(ref: ReferenceImage | null) {
   return ref;
 }
 
+export interface SaveLocalSetResult {
+  slug: string;
+  savedCount: number;
+  savedAt: string;
+  relativePath: string;
+  imageUrls: Record<string, string>;
+  faceRef: { setRef: { slug: string; fileName: string }; dataUrl: string } | null;
+  bodyRef: { setRef: { slug: string; fileName: string }; dataUrl: string } | null;
+}
+
 export async function saveLocalSet(params: {
   setName: string;
   triggerWord: string;
+  previousDraftSlug?: string | null;
   settings: GenerationSettings;
   exportSettings: ExportSettings;
   faceRef: ReferenceImage | null;
   bodyRef: ReferenceImage | null;
   gallery: GalleryItem[];
-}): Promise<{ slug: string; savedCount: number; savedAt: string; relativePath: string }> {
+}): Promise<SaveLocalSetResult> {
   const completedGallery = params.gallery.filter(
     (item) => item.status === 'done' && Boolean(item.imageDataUrl)
   );
@@ -64,6 +75,7 @@ export async function saveLocalSet(params: {
     body: JSON.stringify({
       setName: params.setName,
       triggerWord: params.triggerWord,
+      previousDraftSlug: params.previousDraftSlug || undefined,
       settings: params.settings,
       exportSettings: params.exportSettings,
       faceRef: compactRefForSave(params.faceRef),
@@ -72,11 +84,7 @@ export async function saveLocalSet(params: {
     }),
   });
 
-  const data = (await res.json().catch(() => ({}))) as {
-    slug?: string;
-    savedCount?: number;
-    savedAt?: string;
-    relativePath?: string;
+  const data = (await res.json().catch(() => ({}))) as Partial<SaveLocalSetResult> & {
     error?: string;
   };
 
@@ -91,6 +99,9 @@ export async function saveLocalSet(params: {
     savedCount: data.savedCount ?? completedGallery.length,
     savedAt: data.savedAt ?? new Date().toISOString(),
     relativePath: data.relativePath ?? `data/sets/${data.slug}`,
+    imageUrls: data.imageUrls ?? {},
+    faceRef: data.faceRef ?? null,
+    bodyRef: data.bodyRef ?? null,
   };
 }
 

@@ -96,6 +96,7 @@ export function useStudioPersistence() {
   const [exportSettings, setExportSettings] = useState<ExportSettings>(
     DEFAULT_EXPORT_SETTINGS
   );
+  const [activeSetSlug, setActiveSetSlug] = useState<string | null>(null);
   const [gallery, setGallery] = useState<GalleryItem[]>([]);
 
   const activeMode = settings.datasetMode;
@@ -153,6 +154,9 @@ export function useStudioPersistence() {
           ...savedConfig.exportSettings,
         });
       }
+      if (typeof savedConfig.activeSetSlug === 'string') {
+        setActiveSetSlug(savedConfig.activeSetSlug);
+      }
     }
 
     loadMediaState()
@@ -186,6 +190,7 @@ export function useStudioPersistence() {
       samplingMode,
       totalTargetCount,
       exportSettings,
+      activeSetSlug,
       starterPromptsVersion: STARTER_PROMPTS_VERSION,
     });
   }, [
@@ -195,6 +200,7 @@ export function useStudioPersistence() {
     samplingMode,
     totalTargetCount,
     exportSettings,
+    activeSetSlug,
   ]);
 
   useEffect(() => {
@@ -221,6 +227,8 @@ export function useStudioPersistence() {
     setTotalTargetCount,
     exportSettings,
     setExportSettings,
+    activeSetSlug,
+    setActiveSetSlug,
     gallery,
     setGallery,
   };

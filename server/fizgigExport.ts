@@ -81,7 +81,7 @@ async function resolveImageBytes(
     return decodeDataUrl(src);
   }
   const match = src.match(
-    /^\/api\/sets\/([a-z0-9][a-z0-9_-]{0,63})\/files\/(references|images)\/([a-zA-Z0-9._-]+\.(?:png|jpg|webp))$/
+    /^\/api\/sets\/([a-z0-9][a-z0-9_-]{0,63})\/files\/(references|images)\/([a-zA-Z0-9._-]+\.(?:png|jpg|webp))(?:\?[^#]*)?$/
   );
   if (!match) return null;
   const existing = await readSetImageFile(

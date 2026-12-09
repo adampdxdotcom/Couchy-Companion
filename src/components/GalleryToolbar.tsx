@@ -1,4 +1,5 @@
 import {
+  Check,
   CheckSquare,
   FileText,
   FolderOutput,
@@ -7,6 +8,7 @@ import {
   Square,
   Trash2,
 } from 'lucide-react';
+import { sanitizeClientSlug } from '../hooks/useAutoSaveSet';
 import type { ExportSettings, GalleryItem, PromptBucket } from '../types/dataset';
 
 interface GalleryToolbarProps {
@@ -17,6 +19,9 @@ interface GalleryToolbarProps {
   canSaveLocal: boolean;
   isSavingLocal: boolean;
   isExportingFizgig: boolean;
+  activeSetSlug: string | null;
+  autoSaveStatus: 'idle' | 'saving' | 'saved' | 'error';
+  autoSaveError: string | null;
   exportSettings: ExportSettings;
   onBucketFilterChange: (bucketId: string) => void;
   onSelectAll: () => void;
@@ -40,6 +45,9 @@ export function GalleryToolbar({
   canSaveLocal,
   isSavingLocal,
   isExportingFizgig,
+  activeSetSlug,
+  autoSaveStatus,
+  autoSaveError,
   exportSettings,
   onBucketFilterChange,
   onSelectAll,
@@ -58,6 +66,12 @@ export function GalleryToolbar({
   const approvedCount = gallery.filter(
     (item) => item.status === 'done' && item.included
   ).length;
+
+  const triggerSlug = sanitizeClientSlug(exportSettings.triggerWord);
+  const canRenameDraft =
+    Boolean(activeSetSlug?.startsWith('untitled-')) &&
+    Boolean(triggerSlug) &&
+    triggerSlug !== activeSetSlug;
 
   const progressPct =
     totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
@@ -146,6 +160,28 @@ export function GalleryToolbar({
 
         {/* Approved Count + Local Storage / Fizgig Actions */}
         <div className="flex items-center gap-2">
+          {autoSaveStatus === 'saving' ? (
+            <span className="inline-flex items-center gap-1 text-[11px] text-zinc-400 whitespace-nowrap mr-1">
+              <Loader2 className="w-3 h-3 animate-spin text-amber-400" />
+              <span>Saving...</span>
+            </span>
+          ) : autoSaveStatus === 'saved' && activeSetSlug ? (
+            <span
+              title={`Auto-saved to data/sets/${activeSetSlug}/`}
+              className="inline-flex items-center gap-1 text-[11px] font-mono text-emerald-400/90 whitespace-nowrap mr-1 max-w-[160px] truncate"
+            >
+              <Check className="w-3 h-3 shrink-0" />
+              <span className="truncate">{activeSetSlug}</span>
+            </span>
+          ) : autoSaveStatus === 'error' ? (
+            <span
+              title={autoSaveError || 'Auto-save failed'}
+              className="text-[11px] text-rose-300 whitespace-nowrap mr-1"
+            >
+              Auto-save error
+            </span>
+          ) : null}
+
           <span className="text-[11px] font-mono tabular-nums text-zinc-400 whitespace-nowrap mr-1">
             {approvedCount} of {successCount} approved
           </span>
@@ -153,15 +189,29 @@ export function GalleryToolbar({
             type="button"
             disabled={!canSaveLocal || isSavingLocal || isGenerating}
             onClick={onSaveLocal}
-            title="Save references, generated frames, and captions to data/sets/<trigger-word>/"
-            className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-zinc-950 border border-zinc-800 text-zinc-200 hover:border-amber-500/50 hover:text-amber-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            title={
+              canRenameDraft
+                ? `Move auto-saved draft to data/sets/${triggerSlug}/`
+                : 'Save references, generated frames, and captions to data/sets/<trigger-word>/'
+            }
+            className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              canRenameDraft
+                ? 'bg-amber-500/10 border-amber-500/40 text-amber-200 hover:bg-amber-500/15'
+                : 'bg-zinc-950 border-zinc-800 text-zinc-200 hover:border-amber-500/50 hover:text-amber-200'
+            }`}
           >
             {isSavingLocal ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
             ) : (
               <HardDrive className="w-3.5 h-3.5" />
             )}
-            <span>{isSavingLocal ? 'Saving...' : 'Save Local'}</span>
+            <span>
+              {isSavingLocal
+                ? 'Saving...'
+                : canRenameDraft
+                  ? `Rename to ${triggerSlug}`
+                  : 'Save Local'}
+            </span>
           </button>
           <button
             type="button"

@@ -23,6 +23,7 @@ import type {
   LoadedSavedSet,
   ReferenceImage,
 } from '../types/dataset';
+import { useAutoSaveSet } from './useAutoSaveSet';
 import { useStudioPersistence } from './useStudioPersistence';
 
 const MAX_CONCURRENCY = 3;
@@ -51,9 +52,30 @@ export function useDatasetStudio() {
     setTotalTargetCount,
     exportSettings,
     setExportSettings,
+    activeSetSlug,
+    setActiveSetSlug,
     gallery,
     setGallery,
   } = useStudioPersistence();
+
+  const {
+    autoSaveStatus,
+    autoSaveError,
+    applySavedAssets,
+    markExternalLoadSynced,
+  } = useAutoSaveSet({
+    hydrated,
+    activeSetSlug,
+    setActiveSetSlug,
+    faceRef,
+    setFaceRef,
+    bodyRef,
+    setBodyRef,
+    settings,
+    exportSettings,
+    gallery,
+    setGallery,
+  });
 
   const [isGeneratingBatch, setIsGeneratingBatch] = useState(false);
   const cancelBatchRef = useRef(false);
@@ -201,6 +223,13 @@ export function useDatasetStudio() {
         createdAt: Date.now(),
       }));
 
+      if (!appendToExisting) {
+        // Start a fresh draft folder if previous session was an untitled draft.
+        setActiveSetSlug((prev) =>
+          prev && prev.startsWith('untitled-') ? null : prev
+        );
+      }
+
       setGallery((prev) => (appendToExisting ? [...prev, ...newItems] : newItems));
 
       await runConcurrentQueue(
@@ -338,18 +367,20 @@ export function useDatasetStudio() {
     const oldBodyId = bodyRef?.uploadId;
     setFaceRef(null);
     setBodyRef(null);
+    setActiveSetSlug(null);
     setGallery([]);
     await Promise.all([
       clearMediaState(),
       deleteUploadedReference(oldFaceId),
       deleteUploadedReference(oldBodyId),
     ]);
-  }, [cancelRemaining, faceRef?.uploadId, bodyRef?.uploadId]);
+  }, [cancelRemaining, faceRef?.uploadId, bodyRef?.uploadId, setActiveSetSlug]);
 
   const clearGalleryOnly = useCallback(() => {
     cancelRemaining();
+    setActiveSetSlug(null);
     setGallery([]);
-  }, [cancelRemaining, setGallery]);
+  }, [cancelRemaining, setActiveSetSlug, setGallery]);
 
   // Hydrate studio state from a saved disk set so the user can inspect or add more frames.
   const applySavedSet = useCallback(
@@ -357,38 +388,54 @@ export function useDatasetStudio() {
       cancelRemaining();
       setFaceRef(saved.faceRef);
       setBodyRef(saved.bodyRef);
+      setActiveSetSlug(saved.slug || null);
+
+      let nextSettings = settings;
       if (saved.settings) {
-        setSettings((prev) => {
-          const nextModel = normalizeModelId(
-            saved.settings.modelId ?? prev.modelId
-          );
-          const next = {
-            ...prev,
-            ...saved.settings,
-            modelId: nextModel,
-            datasetMode: saved.settings.datasetMode ?? 'character',
-          };
-          next.imageSize = getEffectiveSize(next.modelId, next.imageSize);
-          return next;
-        });
+        const nextModel = normalizeModelId(
+          saved.settings.modelId ?? settings.modelId
+        );
+        nextSettings = {
+          ...settings,
+          ...saved.settings,
+          modelId: nextModel,
+          datasetMode: saved.settings.datasetMode ?? 'character',
+        };
+        nextSettings.imageSize = getEffectiveSize(
+          nextSettings.modelId,
+          nextSettings.imageSize
+        );
+        setSettings(nextSettings);
       }
-      setExportSettings((prev) => ({
-        ...prev,
+
+      const nextExport = {
+        ...exportSettings,
         ...saved.exportSettings,
         triggerWord:
           saved.triggerWord ||
           saved.exportSettings?.triggerWord ||
-          prev.triggerWord,
-      }));
+          exportSettings.triggerWord,
+      };
+      setExportSettings(nextExport);
       setGallery(saved.gallery);
+      markExternalLoadSynced(
+        saved.slug || null,
+        saved.gallery,
+        nextSettings,
+        nextExport
+      );
     },
     [
       cancelRemaining,
+      settings,
+      exportSettings,
       setFaceRef,
       setBodyRef,
+      setActiveSetSlug,
       setSettings,
       setExportSettings,
       setGallery,
+      markExternalLoadSynced,
     ]
   );
 
@@ -408,6 +455,10 @@ export function useDatasetStudio() {
     setTotalTargetCount,
     exportSettings,
     setExportSettings,
+    activeSetSlug,
+    autoSaveStatus,
+    autoSaveError,
+    applySavedAssets,
     gallery,
     isGeneratingBatch,
     plannedCount,

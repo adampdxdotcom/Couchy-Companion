@@ -59,6 +59,7 @@ export interface SavedSetManifest {
 export interface SaveSetInput {
   setName: string;
   triggerWord: string;
+  previousDraftSlug?: string;
   settings: Record<string, unknown>;
   exportSettings: Record<string, unknown>;
   faceRef: {
@@ -173,12 +174,12 @@ function decodeDataUrl(dataUrl: string): { buffer: Buffer; mimeType: string; ext
   return { buffer, mimeType: detected.mimeType, ext: detected.ext };
 }
 
-// Parse an existing /api/sets/:slug/files/:bucket/:fileName URL into safe components.
+// Parse an existing /api/sets/:slug/files/:bucket/:fileName(?v=...) URL into safe components.
 function parseSetFileUrl(
   url: string
 ): { slug: string; bucket: 'references' | 'images'; fileName: string } | null {
   const match = url.match(
-    /^\/api\/sets\/([a-z0-9][a-z0-9_-]{0,63})\/files\/(references|images)\/([a-zA-Z0-9._-]+\.(?:png|jpg|webp))$/
+    /^\/api\/sets\/([a-z0-9][a-z0-9_-]{0,63})\/files\/(references|images)\/([a-zA-Z0-9._-]+\.(?:png|jpg|webp))(?:\?[^#]*)?$/
   );
   if (!match) return null;
   return {
@@ -283,6 +284,9 @@ export async function saveSetToDisk(input: SaveSetInput): Promise<{
   savedAt: string;
   relativePath: string;
   absolutePath: string;
+  imageUrls: Record<string, string>;
+  faceRef: { setRef: { slug: string; fileName: string }; dataUrl: string } | null;
+  bodyRef: { setRef: { slug: string; fileName: string }; dataUrl: string } | null;
 }> {
   const slug = sanitizeSetSlug(input.setName || input.triggerWord || '');
   if (!slug || !SAFE_SLUG_RE.test(slug)) {
@@ -363,7 +367,9 @@ export async function saveSetToDisk(input: SaveSetInput): Promise<{
   // Write sequential image + caption pairs into images/ and remove stale leftovers.
   const keepFiles = new Set<string>();
   const savedGallery: SavedGalleryRecord[] = [];
+  const imageUrls: Record<string, string> = {};
   const triggerWord = (input.triggerWord || '').trim();
+  const cacheTag = Date.now().toString(36);
 
   for (let i = 0; i < preparedImages.length; i++) {
     const seq = String(i + 1).padStart(3, '0');
@@ -380,6 +386,7 @@ export async function saveSetToDisk(input: SaveSetInput): Promise<{
 
     keepFiles.add(imageFile);
     keepFiles.add(captionFile);
+    imageUrls[item.id] = `/api/sets/${slug}/files/images/${imageFile}?v=${cacheTag}`;
 
     savedGallery.push({
       id: item.id,
@@ -426,12 +433,39 @@ export async function saveSetToDisk(input: SaveSetInput): Promise<{
     'utf8'
   );
 
+  // If renaming an auto-saved untitled draft into a named set, remove the old draft folder.
+  const prevDraft = input.previousDraftSlug?.trim();
+  if (
+    prevDraft &&
+    prevDraft.startsWith('untitled-') &&
+    prevDraft !== slug &&
+    SAFE_SLUG_RE.test(prevDraft)
+  ) {
+    const oldDraftDir = resolveConfinedPath(setsDir, prevDraft);
+    if (oldDraftDir) {
+      await fs.rm(oldDraftDir, { recursive: true, force: true }).catch(() => undefined);
+    }
+  }
+
   return {
     slug,
     savedCount: savedGallery.length,
     savedAt,
     relativePath: `data/sets/${slug}`,
     absolutePath: setDir,
+    imageUrls,
+    faceRef: savedFaceMeta
+      ? {
+          setRef: { slug, fileName: savedFaceMeta.fileName },
+          dataUrl: `/api/sets/${slug}/files/references/${savedFaceMeta.fileName}`,
+        }
+      : null,
+    bodyRef: savedBodyMeta
+      ? {
+          setRef: { slug, fileName: savedBodyMeta.fileName },
+          dataUrl: `/api/sets/${slug}/files/references/${savedBodyMeta.fileName}`,
+        }
+      : null,
   };
 }
 

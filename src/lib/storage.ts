@@ -20,6 +20,7 @@ export interface PersistedConfigState {
   samplingMode: SamplingMode;
   totalTargetCount: number;
   exportSettings: ExportSettings;
+  activeSetSlug?: string | null;
   starterPromptsVersion?: number;
 }
 
