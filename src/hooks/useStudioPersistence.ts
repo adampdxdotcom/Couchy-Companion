@@ -40,8 +40,9 @@ export const DEFAULT_EXPORT_SETTINGS: ExportSettings = {
 };
 
 /**
- * Appends unseen starter prompts to matching saved buckets during library upgrades
- * while preserving user edits, enabled/pinned states, counts, and custom prompts.
+ * Upgrades built-in starter prompts on library version bumps (refreshing prompt
+ * wording and appending any new starter items) while preserving user counts,
+ * enabled/pinned toggles, and custom prompts.
  */
 function mergeNewStarterPrompts(
   mode: DatasetMode,
@@ -55,15 +56,25 @@ function mergeNewStarterPrompts(
     const starter = starterById.get(bucket.id);
     if (!starter) return bucket;
 
-    const existingIds = new Set(bucket.prompts.map((p) => p.id));
+    const starterPromptById = new Map(starter.prompts.map((p) => [p.id, p]));
+    const refreshedPrompts = bucket.prompts.map((savedPrompt) => {
+      const latest = starterPromptById.get(savedPrompt.id);
+      if (!latest) return savedPrompt; // Preserve custom user prompts untouched.
+      return {
+        ...savedPrompt,
+        title: latest.title,
+        text: latest.text,
+      };
+    });
+
+    const existingIds = new Set(refreshedPrompts.map((p) => p.id));
     const missingPrompts = starter.prompts.filter(
       (p) => !existingIds.has(p.id)
     );
-    if (missingPrompts.length === 0) return bucket;
 
     return {
       ...bucket,
-      prompts: [...bucket.prompts, ...missingPrompts],
+      prompts: [...refreshedPrompts, ...missingPrompts],
     };
   });
 }

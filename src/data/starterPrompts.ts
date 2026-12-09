@@ -6,7 +6,7 @@ import { LIGHTING_PROMPTS } from './prompts/lighting';
 import { OBJECT_STARTER_BUCKETS } from './prompts/objectPrompts';
 import { OUTFIT_STARTER_BUCKETS } from './prompts/outfitPrompts';
 
-export const STARTER_PROMPTS_VERSION = 3;
+export const STARTER_PROMPTS_VERSION = 4;
 
 /**
  * 100-prompt modular starter library for Character LoRA training (4 buckets × 25, default count 5 each).

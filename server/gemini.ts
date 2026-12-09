@@ -100,6 +100,9 @@ export function buildGenerationPrompt(
     } else if (body.subjectMode === 'custom' && body.customSubject?.trim()) {
       lines.push(`Wearer descriptor: ${body.customSubject.trim()}.`);
     }
+    lines.push(
+      'Re-pose directive: DO NOT copy the body pose, head angle, camera distance, lighting, or background from the reference image(s). Re-compose the pose, angle, and setting from scratch to strictly match the scene description below while keeping the exact same outfit.'
+    );
   } else if (mode === 'object') {
     lines.push(
       'Generate a single cohesive image of the exact same physical object shown in the reference image(s).'
@@ -115,6 +118,9 @@ export function buildGenerationPrompt(
     if (body.customSubject?.trim()) {
       lines.push(`Object descriptor: ${body.customSubject.trim()}.`);
     }
+    lines.push(
+      'Re-angle directive: DO NOT copy the camera angle, rotation, framing, lighting, or background from the reference image(s). Re-orient the object in 3D space and re-light it from scratch to strictly match the scene description below.'
+    );
   } else {
     if (hasSecondaryRef) {
       lines.push(
@@ -134,6 +140,9 @@ export function buildGenerationPrompt(
         'Strictly preserve the facial identity, bone structure, eyes, skin tone, hairstyle, and distinguishing features from the reference.'
       );
     }
+    lines.push(
+      'Re-pose directive: DO NOT copy the head angle, gaze direction, facial expression, body pose, camera height, framing, lighting, background, or clothing from the reference image(s). Completely re-pose, re-angle, and re-dress the character from scratch to strictly match the scene description below while keeping the exact same person.'
+    );
     if (body.subjectMode === 'female') {
       lines.push('Subject descriptor: woman / female character.');
     } else if (body.subjectMode === 'male') {
