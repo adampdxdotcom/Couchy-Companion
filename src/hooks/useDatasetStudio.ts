@@ -241,13 +241,17 @@ export function useDatasetStudio() {
 
   const generateDataset = useCallback(
     async (
-      appendToExisting = false
+      appendToExisting = false,
+      extraExcludedIds: string[] = []
     ): Promise<{ startedCount: number; exhausted: boolean }> => {
       if (!faceRef || isGeneratingBatch) {
         return { startedCount: 0, exhausted: false };
       }
 
-      const excluded = appendToExisting ? getExcludedPromptIds() : undefined;
+      const excluded =
+        appendToExisting || extraExcludedIds.length > 0
+          ? getExcludedPromptIds(extraExcludedIds)
+          : undefined;
       const plan = buildSamplingPlan(
         buckets,
         samplingMode,
@@ -255,7 +259,10 @@ export function useDatasetStudio() {
         excluded
       );
       if (plan.length === 0) {
-        return { startedCount: 0, exhausted: appendToExisting };
+        return {
+          startedCount: 0,
+          exhausted: appendToExisting || extraExcludedIds.length > 0,
+        };
       }
 
       cancelBatchRef.current = false;

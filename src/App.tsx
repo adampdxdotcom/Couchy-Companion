@@ -17,7 +17,7 @@ import { TopBar } from './components/TopBar';
 import { DATASET_MODE_META } from './config/datasetModes';
 import { formatUsd } from './config/models';
 import { getStarterBuckets } from './data/starterPrompts';
-import { sanitizeClientSlug } from './hooks/useAutoSaveSet';
+import { makeUntitledSlug, sanitizeClientSlug } from './hooks/useAutoSaveSet';
 import { useDatasetStudio } from './hooks/useDatasetStudio';
 import {
   cancelBatchJob,
@@ -26,7 +26,11 @@ import {
   importBatchJob,
   submitBatchJob,
 } from './lib/batchesClient';
-import { buildSamplingPlan, buildTrainingCaption } from './lib/captionBuilder';
+import {
+  buildSamplingPlan,
+  buildTrainingCaption,
+  getPlannedImageCount,
+} from './lib/captionBuilder';
 import {
   SetExistsClientError,
   exportToFizgig,
@@ -36,7 +40,32 @@ import {
 } from './lib/setsClient';
 import { exportDatasetZip } from './lib/zipExporter';
 import type { BatchJobSummary } from './types/batches';
-import type { DatasetMode } from './types/dataset';
+import type { DatasetMode, ReferenceImage } from './types/dataset';
+
+/** Collects prompt IDs from active or finished-but-unimported batches targeting a set. */
+function getPendingBatchPromptIds(
+  batches: BatchJobSummary[],
+  targetSlug: string | null
+): string[] {
+  if (!targetSlug) return [];
+  const ids: string[] = [];
+  for (const job of batches) {
+    const isPendingOrUnimported =
+      job.state === 'JOB_STATE_UNSPECIFIED' ||
+      job.state === 'JOB_STATE_QUEUED' ||
+      job.state === 'JOB_STATE_PENDING' ||
+      job.state === 'JOB_STATE_RUNNING' ||
+      (job.state === 'JOB_STATE_SUCCEEDED' && !job.importedAt);
+    if (
+      isPendingOrUnimported &&
+      job.targetSetSlug === targetSlug &&
+      Array.isArray(job.promptIds)
+    ) {
+      ids.push(...job.promptIds);
+    }
+  }
+  return ids;
+}
 
 export default function App() {
   const studio = useDatasetStudio();
@@ -57,6 +86,7 @@ export default function App() {
     null
   );
   const [overwriteConflict, setOverwriteConflict] = useState<{
+    mode: 'save' | 'batch';
     requestedTrigger: string;
     existingSlug: string;
     suggestedSlug: string;
@@ -160,6 +190,32 @@ export default function App() {
       ).length,
     [batches]
   );
+
+  // Exclude prompts already queued or waiting to be imported for the active project.
+  const activeSetPendingPromptIds = useMemo(
+    () => getPendingBatchPromptIds(batches, studio.activeSetSlug),
+    [batches, studio.activeSetSlug]
+  );
+
+  const effectivePlannedCount = useMemo(() => {
+    if (activeSetPendingPromptIds.length === 0) return studio.plannedCount;
+    return getPlannedImageCount(
+      studio.buckets,
+      studio.samplingMode,
+      studio.totalTargetCount,
+      studio.getExcludedPromptIds(activeSetPendingPromptIds)
+    );
+  }, [
+    activeSetPendingPromptIds,
+    studio.plannedCount,
+    studio.buckets,
+    studio.samplingMode,
+    studio.totalTargetCount,
+    studio.getExcludedPromptIds,
+  ]);
+
+  const effectiveTotalCost = effectivePlannedCount * studio.unitCost;
+  const effectiveBatchTotalCost = effectivePlannedCount * studio.batchUnitCost;
 
   const approvedCount = useMemo(
     () =>
@@ -285,6 +341,7 @@ export default function App() {
       if (err instanceof SetExistsClientError) {
         setNameModalMode(null);
         setOverwriteConflict({
+          mode: 'save',
           requestedTrigger: (options?.triggerWord ?? folderName).trim(),
           existingSlug: err.slug,
           suggestedSlug: err.suggestedSlug,
@@ -375,50 +432,113 @@ export default function App() {
     }
   };
 
-  const handleQueueBatch = async () => {
+  const executeQueueBatch = async (options?: {
+    resolvedSlug?: string;
+    attachExisting?: boolean;
+  }) => {
     if (!studio.faceRef || studio.settings.modelId !== 'gemini-nano-banana-3') {
-      return;
-    }
-
-    const targetSlug = studio.activeSetSlug || undefined;
-    // Exclude prompts already in the active gallery, previously failed, or in still-running batches for this set.
-    let excluded: Set<string> | undefined;
-    if (studio.hasEstablishedSet) {
-      const pendingBatchPromptIds: string[] = [];
-      for (const job of batches) {
-        const isActiveJob =
-          job.state === 'JOB_STATE_UNSPECIFIED' ||
-          job.state === 'JOB_STATE_QUEUED' ||
-          job.state === 'JOB_STATE_PENDING' ||
-          job.state === 'JOB_STATE_RUNNING';
-        if (
-          isActiveJob &&
-          targetSlug &&
-          job.targetSetSlug === targetSlug &&
-          Array.isArray(job.promptIds)
-        ) {
-          pendingBatchPromptIds.push(...job.promptIds);
-        }
-      }
-      excluded = studio.getExcludedPromptIds(pendingBatchPromptIds);
-    }
-
-    const plan = buildSamplingPlan(
-      studio.buckets,
-      studio.samplingMode,
-      studio.totalTargetCount,
-      excluded
-    );
-    if (plan.length === 0) {
-      showToast(
-        'err',
-        'No unused prompts left — every enabled prompt has already been used, failed, or queued for this set.'
-      );
       return;
     }
 
     try {
       setIsSubmittingBatch(true);
+
+      let targetSlug = studio.activeSetSlug || '';
+      let batchFaceRef: ReferenceImage = studio.faceRef;
+      let batchBodyRef: ReferenceImage | null = studio.bodyRef;
+      let excluded: Set<string> | undefined;
+
+      if (options?.attachExisting && options.resolvedSlug) {
+        // Attach to an existing saved folder without overwriting its images.
+        const existing = await openLocalSet(options.resolvedSlug);
+        studio.applySavedSet(existing);
+        targetSlug = existing.slug;
+
+        const existingExcluded = new Set<string>([
+          ...(existing.failedPromptIds ?? []),
+          ...existing.gallery.map((item) => item.promptId).filter(Boolean),
+          ...getPendingBatchPromptIds(batches, existing.slug),
+        ]);
+        excluded = existingExcluded;
+      } else if (targetSlug) {
+        excluded = studio.getExcludedPromptIds(activeSetPendingPromptIds);
+      } else {
+        // Brand-new session: ensure at least one prompt is available before creating a project folder.
+        const precheckPlan = buildSamplingPlan(
+          studio.buckets,
+          studio.samplingMode,
+          studio.totalTargetCount
+        );
+        if (precheckPlan.length === 0) {
+          showToast(
+            'err',
+            'No enabled prompts available to queue. Enable prompts in the Prompt Library first.'
+          );
+          return;
+        }
+
+        // Establish the project folder stub on disk so follow-up batches share one targetSetSlug.
+        const triggerWord = studio.exportSettings.triggerWord.trim();
+        const desiredName =
+          options?.resolvedSlug || triggerWord || makeUntitledSlug();
+        const saved = await saveLocalSet({
+          setName: desiredName,
+          triggerWord,
+          allowOverwrite: false,
+          settings: studio.settings,
+          exportSettings: studio.exportSettings,
+          faceRef: studio.faceRef,
+          bodyRef: studio.bodyRef,
+          gallery: studio.gallery,
+          failedPromptIds: studio.failedPromptIds,
+        });
+
+        studio.applySavedAssets(saved);
+        void refreshExistingSets();
+        targetSlug = saved.slug;
+
+        if (saved.faceRef) {
+          batchFaceRef = {
+            ...studio.faceRef,
+            setRef: saved.faceRef.setRef,
+            dataUrl: saved.faceRef.dataUrl,
+            uploadId: undefined,
+          };
+        }
+        if (studio.bodyRef && saved.bodyRef) {
+          batchBodyRef = {
+            ...studio.bodyRef,
+            setRef: saved.bodyRef.setRef,
+            dataUrl: saved.bodyRef.dataUrl,
+            uploadId: undefined,
+          };
+        }
+
+        const pendingForNew = getPendingBatchPromptIds(batches, targetSlug);
+        if (
+          studio.gallery.length > 0 ||
+          studio.failedPromptIds.length > 0 ||
+          pendingForNew.length > 0
+        ) {
+          excluded = studio.getExcludedPromptIds(pendingForNew);
+        }
+      }
+
+      const plan = buildSamplingPlan(
+        studio.buckets,
+        studio.samplingMode,
+        studio.totalTargetCount,
+        excluded
+      );
+      if (plan.length === 0) {
+        setOverwriteConflict(null);
+        showToast(
+          'err',
+          'No unused prompts left — every enabled prompt has already been used, failed, or queued for this set.'
+        );
+        return;
+      }
+
       const batchRunTag = Date.now().toString(36);
       const slots = plan.map((task, idx) => ({
         id: `batch-slot-${batchRunTag}-${idx + 1}-${task.prompt.id}`,
@@ -432,23 +552,32 @@ export default function App() {
       }));
 
       const created = await submitBatchJob({
-        targetSetSlug: targetSlug,
+        targetSetSlug: targetSlug || undefined,
         settings: studio.settings,
         exportSettings: studio.exportSettings,
         batchUnitCost: studio.batchUnitCost,
         slots,
-        faceRef: studio.faceRef,
-        bodyRef: studio.bodyRef,
+        faceRef: batchFaceRef,
+        bodyRef: batchBodyRef,
       });
 
+      setOverwriteConflict(null);
       setBatches((prev) => [created, ...prev]);
       showToast(
         'ok',
-        targetSlug
-          ? `Queued +${created.slotCount} imgs for "${targetSlug}" (~${formatUsd(created.estimatedCost)}, 50% off).`
-          : `Batch queued (${created.slotCount} imgs · ~${formatUsd(created.estimatedCost)}, 50% off). Check Batches anytime.`
+        `Queued +${created.slotCount} imgs for "${targetSlug}" (~${formatUsd(created.estimatedCost)}, 50% off).`
       );
     } catch (err) {
+      if (err instanceof SetExistsClientError) {
+        setOverwriteConflict({
+          mode: 'batch',
+          requestedTrigger: studio.exportSettings.triggerWord.trim(),
+          existingSlug: err.slug,
+          suggestedSlug: err.suggestedSlug,
+        });
+        void refreshExistingSets();
+        return;
+      }
       showToast(
         'err',
         err instanceof Error ? err.message : 'Failed to queue batch job.'
@@ -456,6 +585,10 @@ export default function App() {
     } finally {
       setIsSubmittingBatch(false);
     }
+  };
+
+  const handleQueueBatch = () => {
+    void executeQueueBatch();
   };
 
   const handleImportBatch = async (job: BatchJobSummary, saveAsSet: boolean) => {
@@ -535,11 +668,14 @@ export default function App() {
 
   const handleGenerate = async (append: boolean) => {
     setActiveBucketFilter('all');
-    const result = await studio.generateDataset(append);
+    const result = await studio.generateDataset(
+      append,
+      studio.hasEstablishedSet ? activeSetPendingPromptIds : []
+    );
     if (append && result.exhausted) {
       showToast(
         'err',
-        'No unused prompts left — every enabled prompt in your buckets has already been used or failed in this set.'
+        'No unused prompts left — every enabled prompt in your buckets has already been used, failed, or queued in this set.'
       );
     }
   };
@@ -627,7 +763,7 @@ export default function App() {
               buckets={studio.buckets}
               samplingMode={studio.samplingMode}
               totalTargetCount={studio.totalTargetCount}
-              plannedCount={studio.plannedCount}
+              plannedCount={effectivePlannedCount}
               onSamplingModeChange={studio.setSamplingMode}
               onTotalTargetChange={studio.setTotalTargetCount}
               onBucketCountChange={handleBucketCountChange}
@@ -637,16 +773,16 @@ export default function App() {
 
           <CostEstimateBox
             settings={studio.settings}
-            plannedCount={studio.plannedCount}
+            plannedCount={effectivePlannedCount}
             unitCost={studio.unitCost}
-            estimatedTotalCost={studio.estimatedTotalCost}
-            estimatedBatchTotalCost={studio.estimatedBatchTotalCost}
+            estimatedTotalCost={effectiveTotalCost}
+            estimatedBatchTotalCost={effectiveBatchTotalCost}
             hasFaceRef={Boolean(studio.faceRef)}
             isGenerating={studio.isGeneratingBatch}
             isSubmittingBatch={isSubmittingBatch}
             hasExistingGallery={studio.hasEstablishedSet}
             onGenerate={(append) => void handleGenerate(append)}
-            onQueueBatch={() => void handleQueueBatch()}
+            onQueueBatch={handleQueueBatch}
             onCancel={studio.cancelRemaining}
           />
         </aside>
@@ -834,26 +970,42 @@ export default function App() {
         }}
       />
 
-      {/* Overwrite Confirmation Modal when target data/sets/<slug>/ already exists */}
+      {/* Conflict Confirmation Modal when target data/sets/<slug>/ already exists */}
       <OverwriteSetModal
         open={overwriteConflict !== null}
+        mode={overwriteConflict?.mode ?? 'save'}
         existingSlug={overwriteConflict?.existingSlug ?? ''}
         suggestedSlug={overwriteConflict?.suggestedSlug ?? ''}
-        isBusy={isSavingLocal}
+        isBusy={
+          overwriteConflict?.mode === 'batch'
+            ? isSubmittingBatch
+            : isSavingLocal
+        }
         onCancel={() => setOverwriteConflict(null)}
         onSaveAsNew={(newSlug) => {
           if (!overwriteConflict) return;
-          void executeSaveLocal(newSlug, {
-            triggerWord: overwriteConflict.requestedTrigger,
-            allowOverwrite: false,
-          });
+          if (overwriteConflict.mode === 'batch') {
+            void executeQueueBatch({ resolvedSlug: newSlug });
+          } else {
+            void executeSaveLocal(newSlug, {
+              triggerWord: overwriteConflict.requestedTrigger,
+              allowOverwrite: false,
+            });
+          }
         }}
-        onConfirmOverwrite={() => {
+        onConfirmExisting={() => {
           if (!overwriteConflict) return;
-          void executeSaveLocal(overwriteConflict.existingSlug, {
-            triggerWord: overwriteConflict.requestedTrigger,
-            allowOverwrite: true,
-          });
+          if (overwriteConflict.mode === 'batch') {
+            void executeQueueBatch({
+              resolvedSlug: overwriteConflict.existingSlug,
+              attachExisting: true,
+            });
+          } else {
+            void executeSaveLocal(overwriteConflict.existingSlug, {
+              triggerWord: overwriteConflict.requestedTrigger,
+              allowOverwrite: true,
+            });
+          }
         }}
       />
 
