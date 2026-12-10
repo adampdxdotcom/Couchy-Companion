@@ -31,6 +31,7 @@ export interface GenerateRequestBody {
   outfitKeepSameModel?: boolean;
   styleMode?: 'match' | 'photorealistic' | 'cartoon';
   forceNeutralBackground?: boolean;
+  promptModifier?: string;
   faceRefId?: string;
   bodyRefId?: string | null;
   faceSetRef?: { slug: string; fileName: string } | null;
@@ -171,6 +172,12 @@ export function buildGenerationPrompt(
   lines.push(
     `Scene, framing, angle, and lighting: ${(body.promptText || '').trim()}`
   );
+
+  if (body.promptModifier?.trim()) {
+    lines.push(
+      `Required detail / override: ${body.promptModifier.trim()}. (If this conflicts with any clothing, accessories, or props mentioned in the scene above, always follow this requirement instead while keeping the requested pose, framing, angle, and lighting.)`
+    );
+  }
 
   if (body.forceNeutralBackground) {
     lines.push(

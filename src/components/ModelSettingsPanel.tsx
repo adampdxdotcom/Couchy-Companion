@@ -1,3 +1,4 @@
+import { X } from 'lucide-react';
 import {
   ASPECT_RATIO_OPTIONS,
   NANO_BANANA_MODELS,
@@ -323,6 +324,54 @@ export function ModelSettingsPanel({
               Neutral Studio BG
             </button>
           </div>
+        </div>
+
+        {/* Versatile Prompt Modifier (Outfit / Props / Extra Details) */}
+        <div className="space-y-1.5">
+          <div className="flex items-baseline justify-between gap-2">
+            <label
+              htmlFor="prompt-modifier-input"
+              className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400"
+            >
+              Prompt Modifier
+            </label>
+            <span className="text-[11px] text-zinc-500">Optional</span>
+          </div>
+          <div className="relative">
+            <input
+              id="prompt-modifier-input"
+              type="text"
+              value={settings.promptModifier}
+              onChange={(e) => onChange({ promptModifier: e.target.value })}
+              placeholder={
+                settings.datasetMode === 'object'
+                  ? 'e.g., resting on wet cobblestones, warm morning steam'
+                  : settings.datasetMode === 'outfit'
+                    ? 'e.g., wearing a wide-brim hat, holding a leather tote'
+                    : 'e.g., wearing a fitted white t-shirt and tailored khaki shorts'
+              }
+              className={`w-full px-2.5 py-1.5 text-xs rounded-lg bg-zinc-950 border text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-amber-500/60 ${
+                settings.promptModifier.trim()
+                  ? 'pr-7 border-amber-500/40'
+                  : 'border-zinc-800'
+              }`}
+            />
+            {settings.promptModifier && (
+              <button
+                type="button"
+                onClick={() => onChange({ promptModifier: '' })}
+                aria-label="Clear prompt modifier"
+                title="Clear prompt modifier"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 rounded text-zinc-500 hover:text-zinc-200 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+          <p className="text-[11px] text-zinc-500 leading-snug">
+            Adds or overrides outfits, props, or details across generated frames
+            and <span className="font-mono">.txt</span> captions.
+          </p>
         </div>
       </div>
     </section>

@@ -255,6 +255,7 @@ export async function submitNanoBanana3Batch(
       outfitKeepSameModel: body.settings.outfitKeepSameModel,
       styleMode: body.settings.styleMode,
       forceNeutralBackground: body.settings.forceNeutralBackground,
+      promptModifier: body.settings.promptModifier,
     };
 
     const parts: Array<Record<string, unknown>> = [

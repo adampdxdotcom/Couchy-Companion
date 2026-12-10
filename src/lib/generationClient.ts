@@ -26,6 +26,7 @@ export async function requestSingleImage(
       outfitKeepSameModel: settings.outfitKeepSameModel,
       styleMode: settings.styleMode,
       forceNeutralBackground: settings.forceNeutralBackground,
+      promptModifier: settings.promptModifier,
       faceRefId: faceRef.uploadId,
       bodyRefId: bodyRef?.uploadId ?? null,
       faceSetRef: faceRef.setRef ?? null,

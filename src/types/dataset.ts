@@ -36,6 +36,7 @@ export interface GenerationSettings {
   outfitKeepSameModel: boolean;
   styleMode: StyleMode;
   forceNeutralBackground: boolean;
+  promptModifier: string;
 }
 
 export interface PromptItem {

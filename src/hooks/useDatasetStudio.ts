@@ -605,6 +605,7 @@ export function useDatasetStudio() {
     setFaceRef(null);
     setBodyRef(null);
     setActiveSetSlug(null);
+    setSettings((prev) => ({ ...prev, promptModifier: '' }));
     setExportSettings((prev) => ({ ...prev, triggerWord: '' }));
     setGallery([]);
     setFailedPromptIds([]);
@@ -620,6 +621,7 @@ export function useDatasetStudio() {
     setFaceRef,
     setBodyRef,
     setActiveSetSlug,
+    setSettings,
     setExportSettings,
     setGallery,
     setFailedPromptIds,
@@ -650,6 +652,7 @@ export function useDatasetStudio() {
           ...saved.settings,
           modelId: nextModel,
           datasetMode: saved.settings.datasetMode ?? 'character',
+          promptModifier: saved.settings.promptModifier ?? '',
         };
         nextSettings.imageSize = getEffectiveSize(
           nextSettings.modelId,

@@ -38,6 +38,11 @@ export function buildTrainingCaption(
     segments.push(cleanedPrompt);
   }
 
+  const cleanedModifier = (settings.promptModifier || '').trim().replace(/\.+$/, '');
+  if (cleanedModifier) {
+    segments.push(cleanedModifier);
+  }
+
   if (settings.forceNeutralBackground) {
     segments.push('neutral colored studio background');
   }

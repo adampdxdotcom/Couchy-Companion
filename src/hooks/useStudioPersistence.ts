@@ -31,6 +31,7 @@ export const DEFAULT_SETTINGS: GenerationSettings = {
   outfitKeepSameModel: false,
   styleMode: 'match',
   forceNeutralBackground: false,
+  promptModifier: '',
 };
 
 export const DEFAULT_EXPORT_SETTINGS: ExportSettings = {
