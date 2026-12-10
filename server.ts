@@ -12,6 +12,7 @@ import {
   exportApprovedToFizgig,
   type FizgigExportInput,
 } from './server/fizgigExport.ts';
+import { mergeSavedSets } from './server/mergeSets.ts';
 import {
   SetExistsError,
   ensureSetsDir,
@@ -196,6 +197,28 @@ async function startServer() {
       return res.status(404).json({ error: 'Saved set not found.' });
     }
     return res.json(loaded);
+  });
+
+  // Merge images + captions from sourceSlug into an existing target set folder
+  app.post('/api/sets/:slug/merge', async (req, res) => {
+    try {
+      const targetSlug = req.params.slug;
+      const sourceSlug =
+        typeof req.body?.sourceSlug === 'string' ? req.body.sourceSlug.trim() : '';
+      const result = await mergeSavedSets(targetSlug, sourceSlug);
+      console.log(
+        `[sets] Merged "${sourceSlug}" -> "${targetSlug}" (+${result.addedCount}, skipped ${result.skippedCount}, total ${result.totalCount})`
+      );
+      return res.json(result);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Failed to merge saved sets.';
+      console.error('[sets] POST /api/sets/:slug/merge failed:', err);
+      const isNotFound = message.includes('was not found');
+      const isPerm = message.includes('EACCES') || message.includes('EPERM');
+      const status = isNotFound ? 404 : isPerm ? 500 : 400;
+      return res.status(status).json({ error: message });
+    }
   });
 
   app.get('/api/sets/:slug/files/:bucket/:fileName', async (req, res) => {

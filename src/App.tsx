@@ -35,6 +35,7 @@ import {
   SetExistsClientError,
   exportToFizgig,
   listLocalSets,
+  mergeLocalSet,
   openLocalSet,
   saveLocalSet,
 } from './lib/setsClient';
@@ -82,6 +83,7 @@ export default function App() {
   const [isExportingFizgig, setIsExportingFizgig] = useState(false);
   const [openModalOpen, setOpenModalOpen] = useState(false);
   const [isLoadingSet, setIsLoadingSet] = useState(false);
+  const [mergingSetSlug, setMergingSetSlug] = useState<string | null>(null);
   const [nameModalMode, setNameModalMode] = useState<'save' | 'fizgig' | null>(
     null
   );
@@ -429,6 +431,33 @@ export default function App() {
       );
     } finally {
       setIsLoadingSet(false);
+    }
+  };
+
+  const handleMergeSavedSet = async (sourceSlug: string) => {
+    const targetSlug = studio.activeSetSlug;
+    if (!targetSlug) return;
+    try {
+      setMergingSetSlug(sourceSlug);
+      const result = await mergeLocalSet(targetSlug, sourceSlug);
+      studio.applySavedSet(result.loaded);
+      void refreshExistingSets();
+      setActiveBucketFilter('all');
+      setLightboxItemId(null);
+      setOpenModalOpen(false);
+      showToast(
+        'ok',
+        result.addedCount === 0
+          ? `No new images to merge from "${sourceSlug}" — all frames were already in "${result.targetSlug}".`
+          : `Merged +${result.addedCount} ${result.addedCount === 1 ? 'image' : 'images'} from "${sourceSlug}" into "${result.targetSlug}" (${result.totalCount} total).`
+      );
+    } catch (err) {
+      showToast(
+        'err',
+        err instanceof Error ? err.message : 'Failed to merge saved set.'
+      );
+    } finally {
+      setMergingSetSlug(null);
     }
   };
 
@@ -930,12 +959,16 @@ export default function App() {
         }
       />
 
-      {/* Open Saved Set Modal */}
+      {/* Open / Merge Saved Set Modal */}
       <OpenSetModal
         open={openModalOpen}
         isLoadingSet={isLoadingSet}
+        activeSetSlug={studio.activeSetSlug}
+        mergingSlug={mergingSetSlug}
+        disableMerge={studio.isGeneratingBatch}
         onClose={() => setOpenModalOpen(false)}
         onSelectSet={(slug) => void handleOpenSavedSet(slug)}
+        onMergeSet={(slug) => void handleMergeSavedSet(slug)}
       />
 
       {/* Nano Banana 3 Async Batch Jobs Modal */}

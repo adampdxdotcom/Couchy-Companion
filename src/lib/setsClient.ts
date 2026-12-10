@@ -30,6 +30,41 @@ export async function openLocalSet(slug: string): Promise<LoadedSavedSet> {
   return data;
 }
 
+export interface MergeLocalSetResult {
+  targetSlug: string;
+  sourceSlug: string;
+  addedCount: number;
+  skippedCount: number;
+  totalCount: number;
+  loaded: LoadedSavedSet;
+}
+
+/** Merges images and captions from sourceSlug into targetSlug without modifying sourceSlug. */
+export async function mergeLocalSet(
+  targetSlug: string,
+  sourceSlug: string
+): Promise<MergeLocalSetResult> {
+  const res = await fetch(`/api/sets/${encodeURIComponent(targetSlug)}/merge`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sourceSlug }),
+  });
+  const data = (await res.json().catch(() => ({}))) as Partial<MergeLocalSetResult> & {
+    error?: string;
+  };
+  if (!res.ok || !data.loaded) {
+    throw new Error(data.error || 'Could not merge saved sets.');
+  }
+  return {
+    targetSlug: data.targetSlug ?? targetSlug,
+    sourceSlug: data.sourceSlug ?? sourceSlug,
+    addedCount: data.addedCount ?? 0,
+    skippedCount: data.skippedCount ?? 0,
+    totalCount: data.totalCount ?? data.loaded.gallery.length,
+    loaded: data.loaded,
+  };
+}
+
 function compactRefForSave(ref: ReferenceImage | null) {
   if (!ref) return null;
   if (ref.uploadId || ref.setRef) {
