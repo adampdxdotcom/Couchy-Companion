@@ -442,14 +442,17 @@ export default function App() {
       const result = await mergeLocalSet(targetSlug, sourceSlug);
       studio.applySavedSet(result.loaded);
       void refreshExistingSets();
+      if (result.repointedBatchCount > 0) {
+        void refreshBatches(false);
+      }
       setActiveBucketFilter('all');
       setLightboxItemId(null);
       setOpenModalOpen(false);
       showToast(
         'ok',
         result.addedCount === 0
-          ? `No new images to merge from "${sourceSlug}" — all frames were already in "${result.targetSlug}".`
-          : `Merged +${result.addedCount} ${result.addedCount === 1 ? 'image' : 'images'} from "${sourceSlug}" into "${result.targetSlug}" (${result.totalCount} total).`
+          ? `All images from "${sourceSlug}" were already in "${result.targetSlug}"; removed "${sourceSlug}".`
+          : `Merged +${result.addedCount} ${result.addedCount === 1 ? 'image' : 'images'} into "${result.targetSlug}" (${result.totalCount} total) and removed "${sourceSlug}".`
       );
     } catch (err) {
       showToast(

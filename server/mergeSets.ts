@@ -1,4 +1,6 @@
+import { readAllBatchJobs, writeAllBatchJobs } from './batchStore.ts';
 import {
+  deleteSavedSetFolder,
   loadSavedSet,
   readSetImageFile,
   saveSetToDisk,
@@ -11,12 +13,40 @@ export interface MergeSetsResult {
   addedCount: number;
   skippedCount: number;
   totalCount: number;
+  sourceDeleted: boolean;
+  repointedBatchCount: number;
   loaded: NonNullable<Awaited<ReturnType<typeof loadSavedSet>>>;
 }
 
 /**
- * Copies images, captions, and failed prompt history from sourceSlug into targetSlug.
- * Leaves the source folder untouched on disk and deduplicates idempotently.
+ * Repoints any unimported batch jobs targeting sourceSlug so they import into targetSlug instead.
+ */
+async function repointPendingBatches(
+  sourceSlug: string,
+  targetSlug: string
+): Promise<number> {
+  const jobs = await readAllBatchJobs();
+  let updated = 0;
+  const next = jobs.map((job) => {
+    if (!job.importedAt && job.targetSetSlug === sourceSlug) {
+      updated += 1;
+      return {
+        ...job,
+        targetSetSlug: targetSlug,
+        updatedAt: new Date().toISOString(),
+      };
+    }
+    return job;
+  });
+  if (updated > 0) {
+    await writeAllBatchJobs(next);
+  }
+  return updated;
+}
+
+/**
+ * Absorbs images, captions, and failed prompt history from sourceSlug into targetSlug,
+ * repoints any pending batch jobs, and removes the merged source folder after verifying save.
  */
 export async function mergeSavedSets(
   targetSlug: string,
@@ -100,10 +130,14 @@ export async function mergeSavedSets(
     failedPromptIds: mergedFailedIds,
   });
 
+  // Verify the combined set reloaded cleanly before removing the source folder.
   const loaded = await loadSavedSet(target.slug);
-  if (!loaded) {
-    throw new Error('Merged set saved, but failed to reload.');
+  if (!loaded || loaded.gallery.length < mergedGallery.length) {
+    throw new Error('Merged set verification failed; source folder was left intact.');
   }
+
+  const repointedBatchCount = await repointPendingBatches(source.slug, target.slug);
+  const sourceDeleted = await deleteSavedSetFolder(source.slug);
 
   return {
     targetSlug: target.slug,
@@ -111,6 +145,8 @@ export async function mergeSavedSets(
     addedCount,
     skippedCount,
     totalCount: loaded.gallery.length,
+    sourceDeleted,
+    repointedBatchCount,
     loaded,
   };
 }

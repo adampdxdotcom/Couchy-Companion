@@ -36,10 +36,12 @@ export interface MergeLocalSetResult {
   addedCount: number;
   skippedCount: number;
   totalCount: number;
+  sourceDeleted: boolean;
+  repointedBatchCount: number;
   loaded: LoadedSavedSet;
 }
 
-/** Merges images and captions from sourceSlug into targetSlug without modifying sourceSlug. */
+/** Merges images and captions from sourceSlug into targetSlug and removes sourceSlug. */
 export async function mergeLocalSet(
   targetSlug: string,
   sourceSlug: string
@@ -61,6 +63,8 @@ export async function mergeLocalSet(
     addedCount: data.addedCount ?? 0,
     skippedCount: data.skippedCount ?? 0,
     totalCount: data.totalCount ?? data.loaded.gallery.length,
+    sourceDeleted: Boolean(data.sourceDeleted),
+    repointedBatchCount: data.repointedBatchCount ?? 0,
     loaded: data.loaded,
   };
 }

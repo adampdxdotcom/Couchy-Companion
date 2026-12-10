@@ -159,6 +159,15 @@ export async function setFolderExists(slug: string): Promise<boolean> {
   }
 }
 
+/** Permanently removes a saved set folder under SETS_DIR with strict path confinement. */
+export async function deleteSavedSetFolder(slug: string): Promise<boolean> {
+  if (!SAFE_SLUG_RE.test(slug)) return false;
+  const setDir = resolveConfinedPath(getSetsDir(), slug);
+  if (!setDir) return false;
+  await fs.rm(setDir, { recursive: true, force: true });
+  return true;
+}
+
 /**
  * Returns baseSlug if unused, otherwise baseSlug-2, baseSlug-3, etc.
  */

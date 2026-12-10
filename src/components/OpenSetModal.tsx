@@ -50,13 +50,21 @@ export function OpenSetModal({
   const [loadingList, setLoadingList] = useState(false);
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
+  const [mergeMode, setMergeMode] = useState(false);
+  const [confirmMergeSlug, setConfirmMergeSlug] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setMergeMode(false);
+      setConfirmMergeSlug(null);
+      return;
+    }
     let active = true;
     setLoadingList(true);
     setError('');
     setQuery('');
+    setMergeMode(false);
+    setConfirmMergeSlug(null);
 
     listLocalSets()
       .then((rows) => {
@@ -90,6 +98,15 @@ export function OpenSetModal({
   if (!open) return null;
 
   const isBusy = isLoadingSet || Boolean(mergingSlug);
+  const hasMergeCandidates =
+    Boolean(activeSetSlug) && sets.some((s) => s.slug !== activeSetSlug);
+
+  const toggleMergeMode = () => {
+    setMergeMode((prev) => {
+      if (prev) setConfirmMergeSlug(null);
+      return !prev;
+    });
+  };
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
@@ -100,21 +117,49 @@ export function OpenSetModal({
             <h2 className="text-sm font-display font-semibold text-zinc-100">
               Saved Sets
             </h2>
-            <p className="text-xs text-zinc-400 truncate">
-              {activeSetSlug
-                ? `Open a set, or merge another set's images into "${activeSetSlug}".`
+            <p
+              className={`text-xs truncate ${
+                mergeMode ? 'text-amber-300' : 'text-zinc-400'
+              }`}
+            >
+              {mergeMode && activeSetSlug
+                ? `Merge mode: absorb a set into "${activeSetSlug}" and remove its old folder.`
                 : 'Pick a saved dataset folder from disk to inspect or add more frames.'}
             </p>
           </div>
-          <button
-            type="button"
-            disabled={isBusy}
-            onClick={onClose}
-            aria-label="Close saved sets"
-            className="p-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-100 hover:border-zinc-700 disabled:opacity-50 cursor-pointer shrink-0"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {hasMergeCandidates && (
+              <button
+                type="button"
+                disabled={isBusy || disableMerge}
+                onClick={toggleMergeMode}
+                title={
+                  disableMerge
+                    ? 'Wait for the active live generation to finish before merging'
+                    : mergeMode
+                      ? 'Exit merge mode'
+                      : `Merge another saved set into "${activeSetSlug}"`
+                }
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors disabled:opacity-45 cursor-pointer ${
+                  mergeMode
+                    ? 'bg-amber-500/15 border-amber-500/50 text-amber-200 hover:bg-amber-500/25'
+                    : 'bg-zinc-900 border-zinc-800 text-zinc-300 hover:text-zinc-100 hover:border-zinc-700'
+                }`}
+              >
+                <GitMerge className="w-3.5 h-3.5" />
+                <span>{mergeMode ? 'Done' : 'Merge'}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={onClose}
+              aria-label="Close saved sets"
+              className="p-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-100 hover:border-zinc-700 disabled:opacity-50 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         {/* Search */}
@@ -158,8 +203,9 @@ export function OpenSetModal({
             filtered.map((item) => {
               const isCurrent = item.slug === activeSetSlug;
               const isThisMerging = mergingSlug === item.slug;
-              const canMergeIntoCurrent =
-                Boolean(activeSetSlug) && !isCurrent && item.imageCount > 0;
+              const isConfirming = confirmMergeSlug === item.slug;
+              const showMergeControl =
+                mergeMode && Boolean(activeSetSlug) && !isCurrent;
 
               return (
                 <div
@@ -167,14 +213,18 @@ export function OpenSetModal({
                   className={`p-2 rounded-xl border transition-colors flex items-center gap-2 ${
                     isCurrent
                       ? 'border-amber-500/40 bg-zinc-900'
-                      : 'border-zinc-800 bg-zinc-900 hover:border-zinc-700'
+                      : isConfirming
+                        ? 'border-rose-500/45 bg-zinc-900'
+                        : 'border-zinc-800 bg-zinc-900 hover:border-zinc-700'
                   }`}
                 >
                   <button
                     type="button"
-                    disabled={isBusy}
+                    disabled={isBusy || mergeMode}
                     onClick={() => onSelectSet(item.slug)}
-                    className="flex-1 min-w-0 p-0.5 flex items-center gap-3 text-left disabled:opacity-50 cursor-pointer group"
+                    className={`flex-1 min-w-0 p-0.5 flex items-center gap-3 text-left disabled:opacity-90 ${
+                      mergeMode ? 'cursor-default' : 'cursor-pointer group'
+                    }`}
                   >
                     <div className="w-12 h-12 rounded-lg overflow-hidden bg-zinc-950 border border-zinc-800 shrink-0 flex items-center justify-center">
                       {item.faceThumbUrl ? (
@@ -221,28 +271,46 @@ export function OpenSetModal({
                     </div>
                   </button>
 
-                  {canMergeIntoCurrent && (
-                    <button
-                      type="button"
-                      disabled={isBusy || disableMerge}
-                      onClick={() => onMergeSet(item.slug)}
-                      title={
-                        disableMerge
-                          ? 'Wait for the active live generation to finish before merging'
-                          : `Merge ${item.imageCount} ${item.imageCount === 1 ? 'image' : 'images'} from "${item.slug}" into "${activeSetSlug}" (keeps "${item.slug}" intact)`
-                      }
-                      className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-amber-500/12 border border-amber-500/35 text-amber-200 hover:bg-amber-500/20 disabled:opacity-45 cursor-pointer"
-                    >
-                      {isThisMerging ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
+                  {showMergeControl &&
+                    (isConfirming ? (
+                      <div className="shrink-0 flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => setConfirmMergeSlug(null)}
+                          className="px-2 py-1.5 rounded-lg text-[11px] font-medium bg-zinc-950 border border-zinc-800 text-zinc-300 hover:border-zinc-700 disabled:opacity-45 cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => onMergeSet(item.slug)}
+                          title={`Absorb "${item.slug}" into "${activeSetSlug}" and delete "${item.slug}"`}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-rose-500/20 border border-rose-500/50 text-rose-200 hover:bg-rose-500/30 disabled:opacity-45 cursor-pointer"
+                        >
+                          {isThisMerging ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <GitMerge className="w-3.5 h-3.5" />
+                          )}
+                          <span>{isThisMerging ? 'Merging…' : 'Confirm'}</span>
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={isBusy || disableMerge}
+                        onClick={() => setConfirmMergeSlug(item.slug)}
+                        title={`Merge "${item.slug}" into "${activeSetSlug}" and remove "${item.slug}"`}
+                        className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-amber-500/12 border border-amber-500/35 text-amber-200 hover:bg-amber-500/20 disabled:opacity-45 cursor-pointer"
+                      >
                         <GitMerge className="w-3.5 h-3.5" />
-                      )}
-                      <span className="font-mono tabular-nums">
-                        {isThisMerging ? 'Merging…' : `Merge +${item.imageCount}`}
-                      </span>
-                    </button>
-                  )}
+                        <span className="font-mono tabular-nums">
+                          {item.imageCount > 0 ? `Merge +${item.imageCount}` : 'Merge'}
+                        </span>
+                      </button>
+                    ))}
                 </div>
               );
             })
